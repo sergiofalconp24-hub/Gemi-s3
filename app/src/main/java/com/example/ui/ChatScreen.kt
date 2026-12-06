@@ -93,6 +93,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
 import androidx.credentials.CredentialManager
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.auth.GemiWhaleEmblem
 import com.example.auth.signOutSecurely
@@ -101,6 +104,7 @@ import com.example.i18n.UiStrings
 import com.example.permissions.PermissionInspector
 import com.example.ui.components.CommandOutputLogCard
 import com.example.ui.components.FileApprovalCard
+import com.example.ui.components.TerminalConsoleDialog
 import com.example.ui.components.WebPreviewDialog
 import com.example.ui.components.WorkspaceFilesDialog
 import com.example.ui.drawer.GemiDrawerContent
@@ -140,7 +144,21 @@ fun ChatScreen(viewModel: ChatViewModel) {
   val toolchains by viewModel.toolchains.collectAsStateWithLifecycle()
   val localFiles by viewModel.localFiles.collectAsStateWithLifecycle()
   val runningJobId by viewModel.runningJobId.collectAsStateWithLifecycle()
+  val activeTerminalSession by viewModel.activeTerminalSession.collectAsStateWithLifecycle()
   val errorBanner by viewModel.errorBanner.collectAsStateWithLifecycle()
+
+  val lifecycleOwner = LocalLifecycleOwner.current
+  androidx.compose.runtime.DisposableEffect(lifecycleOwner) {
+    val observer = LifecycleEventObserver { _, event ->
+      if (event == Lifecycle.Event.ON_RESUME) {
+        viewModel.refreshPermissionsAndBridges()
+      }
+    }
+    lifecycleOwner.lifecycle.addObserver(observer)
+    onDispose {
+      lifecycleOwner.lifecycle.removeObserver(observer)
+    }
+  }
 
   var showAttachSheet by remember { mutableStateOf(false) }
   var previewWebPath by remember { mutableStateOf<String?>(null) }
@@ -235,13 +253,15 @@ fun ChatScreen(viewModel: ChatViewModel) {
           viewModel.selectProject(it)
           scope.launch { drawerState.close() }
         },
-        onCreateProject = { name, stack, bridge -> viewModel.createProject(name, stack, bridge) },
+        onCreateProject = { name, stack, bridge, folderUri -> viewModel.createProject(name, stack, bridge, folderUri) },
         onDeleteProject = { viewModel.deleteProject(it) },
         onSelectSession = {
           viewModel.selectSession(it)
           scope.launch { drawerState.close() }
         },
         onToggleDarkMode = { viewModel.setDarkMode(it) },
+        onToggleGlassEffect = { viewModel.setGlassEffectEnabled(it) },
+        onSelectAiModel = { viewModel.selectAiModel(it) },
         onSelectLanguage = { viewModel.setLanguage(it) },
         onRequestNotifications = {
           if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -282,9 +302,7 @@ fun ChatScreen(viewModel: ChatViewModel) {
         },
         onRefreshDiagnostics = { viewModel.refreshPermissionsAndBridges() },
         onRunSetupScript = {
-          setupLogs.clear()
-          showWorkspaceDialog = true
-          viewModel.runSetupScript { line -> setupLogs.add(line) }
+          viewModel.runSetupScript()
         },
         onInspectWorkspace = { showWorkspaceDialog = true },
         onSignOut = {
@@ -716,6 +734,15 @@ fun ChatScreen(viewModel: ChatViewModel) {
         viewModel.refreshPermissionsAndBridges()
       },
       onDismiss = { showWorkspaceDialog = false },
+    )
+  }
+
+  if (activeTerminalSession != null) {
+    TerminalConsoleDialog(
+      session = activeTerminalSession!!,
+      strings = strings,
+      onCancel = { viewModel.cancelActiveTerminal() },
+      onDismiss = { viewModel.closeTerminal() },
     )
   }
 }

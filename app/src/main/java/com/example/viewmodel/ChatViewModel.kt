@@ -10,6 +10,7 @@ import com.example.contracts.BridgeDiagnostics
 import com.example.contracts.CommandOutputEvent
 import com.example.contracts.CommandRequest
 import com.example.contracts.CommandRunner
+import com.example.contracts.TerminalSessionState
 import com.example.contracts.ToolchainStatus
 import com.example.data.AppPreferencesRepository
 import com.example.data.FirestoreProjectRepository
@@ -95,6 +96,9 @@ class ChatViewModel(
 
   private val _runningJobId = MutableStateFlow<String?>(null)
   val runningJobId: StateFlow<String?> = _runningJobId.asStateFlow()
+
+  private val _activeTerminalSession = MutableStateFlow<TerminalSessionState?>(null)
+  val activeTerminalSession: StateFlow<TerminalSessionState?> = _activeTerminalSession.asStateFlow()
 
   private val _bridgeDiagnostics = MutableStateFlow<BridgeDiagnostics?>(null)
   val bridgeDiagnostics: StateFlow<BridgeDiagnostics?> = _bridgeDiagnostics.asStateFlow()
@@ -301,8 +305,16 @@ class ChatViewModel(
     viewModelScope.launch { prefsRepo.setDarkMode(enabled) }
   }
 
+  fun setGlassEffectEnabled(enabled: Boolean) {
+    viewModelScope.launch { prefsRepo.setGlassEffectEnabled(enabled) }
+  }
+
   fun setLanguage(code: String) {
     viewModelScope.launch { prefsRepo.setLanguageCode(code) }
+  }
+
+  fun selectAiModel(model: String) {
+    viewModelScope.launch { prefsRepo.setSelectedAiModel(model) }
   }
 
   fun setExternalTreeUri(uri: String?) {
@@ -362,10 +374,13 @@ class ChatViewModel(
     _activeSessionId.value = null
   }
 
-  fun createProject(name: String, stack: ProjectStack, bridge: ExecutionBridge) {
+  fun createProject(name: String, stack: ProjectStack, bridge: ExecutionBridge, folderUri: String? = null) {
     viewModelScope.launch {
       val res = projectRepo.createProject(name, stack, bridge)
       res.onSuccess { created ->
+        if (!folderUri.isNullOrBlank()) {
+          setExternalTreeUri(folderUri)
+        }
         _activeProjectId.value = created.id
         _activeSessionId.value = null
         workspaceManager.getProjectDir(created.workspaceDirName)
@@ -486,6 +501,7 @@ class ChatViewModel(
               thinkEnabled = think,
               searchEnabled = search,
               quotaExhaustedFallbackMsg = strings.quotaExhaustedMsg,
+              modelId = preferences.value.selectedAiModel,
             )
             .collect { event ->
               when (event) {
@@ -600,10 +616,11 @@ class ChatViewModel(
           FileActionType.RUN_COMMAND -> {
             val cmd = proposal.commandToRun ?: return@launch
             updateProposalState(proposal.copy(status = ApprovalStatus.APPROVED))
-            executeCommandIntoMessage(
-              messageId = messageId,
-              project = proj,
+            runCommandInTerminal(
+              title = proposal.relativePath,
+              workingDir = workspaceManager.getProjectDir(proj.workspaceDirName).absolutePath,
               command = cmd,
+              bridge = ExecutionBridge.fromRaw(proj.preferredBridge),
             )
           }
         }
@@ -628,44 +645,91 @@ class ChatViewModel(
     _proposalOverrides.value = _proposalOverrides.value + (updated.proposalId to updated)
   }
 
-  fun runSetupScript(onLogLine: (String) -> Unit) {
-    val proj = activeProject.value ?: return
+  fun closeTerminal() {
     executionJob?.cancel()
-    executionJob =
-      viewModelScope.launch {
-        val script = workspaceManager.ensureProvisioningScript(proj.workspaceDirName)
-        _localFiles.value = workspaceManager.listFiles(proj.workspaceDirName)
-        val req =
-          CommandRequest(
-            projectId = proj.id,
-            workingDir = workspaceManager.getProjectDir(proj.workspaceDirName).absolutePath,
-            command = "bash '${script.absolutePath}'",
-            bridge = ExecutionBridge.fromRaw(proj.preferredBridge),
-            fastProfile = true,
-            timeoutMs = 60_000L,
-          )
+    _activeTerminalSession.value = null
+    _runningJobId.value = null
+  }
+
+  fun cancelActiveTerminal() {
+    executionJob?.cancel()
+    val current = _activeTerminalSession.value
+    if (current != null) {
+      _activeTerminalSession.value = current.copy(isRunning = false, logs = current.logs + "[Cancelled by user]")
+    }
+    _runningJobId.value = null
+  }
+
+  fun runCommandInTerminal(title: String, workingDir: String, command: String, bridge: ExecutionBridge) {
+    executionJob?.cancel()
+    _activeTerminalSession.value = TerminalSessionState(
+      title = title,
+      command = command,
+      workingDir = workingDir,
+      logs = listOf("$ $command [$bridge]"),
+      isRunning = true,
+      exitCode = null,
+    )
+    executionJob = viewModelScope.launch {
+      val req = CommandRequest(
+        projectId = activeProject.value?.id ?: "default",
+        workingDir = workingDir,
+        command = command,
+        bridge = bridge,
+        fastProfile = true,
+        timeoutMs = 60_000L,
+      )
+      try {
         commandRunner.execute(req).collect { ev ->
-          when (ev) {
+          val session = _activeTerminalSession.value ?: return@collect
+          val line = when (ev) {
             is CommandOutputEvent.Started -> {
               _runningJobId.value = ev.jobId
-              onLogLine("[Started on ${ev.bridge.name}]")
+              "[Started on ${ev.bridge.name}]"
             }
-            is CommandOutputEvent.Stdout -> onLogLine(ev.line)
-            is CommandOutputEvent.Stderr -> onLogLine("ERR: ${ev.line}")
+            is CommandOutputEvent.Stdout -> ev.line
+            is CommandOutputEvent.Stderr -> "[err] ${ev.line}"
             is CommandOutputEvent.Completed -> {
               _runningJobId.value = null
-              onLogLine("[Exit ${ev.exitCode} in ${ev.durationMs}ms]")
+              _activeTerminalSession.value = session.copy(isRunning = false, exitCode = ev.exitCode)
               refreshPermissionsAndBridges()
+              "[exit ${ev.exitCode} • ${ev.durationMs}ms]"
             }
             is CommandOutputEvent.Failed -> {
               _runningJobId.value = null
-              onLogLine("[Failed: ${ev.reason}]")
-              if (!ev.diagnosticHint.isNullOrBlank()) onLogLine("Hint: ${ev.diagnosticHint}")
+              _activeTerminalSession.value = session.copy(isRunning = false, exitCode = -1)
+              buildString {
+                append("[failed] ${ev.reason}")
+                if (!ev.diagnosticHint.isNullOrBlank()) append("\n${ev.diagnosticHint}")
+              }
             }
           }
+          _activeTerminalSession.value = session.copy(logs = session.logs + line)
         }
+      } catch (e: Exception) {
+        val session = _activeTerminalSession.value
+        if (session != null) {
+          _activeTerminalSession.value = session.copy(isRunning = false, exitCode = -1, logs = session.logs + "[error: ${e.localizedMessage}]")
+        }
+        _runningJobId.value = null
       }
+    }
   }
+
+  fun runSetupScript() {
+    val proj = activeProject.value ?: return
+    viewModelScope.launch {
+      val script = workspaceManager.ensureProvisioningScript(proj.workspaceDirName)
+      _localFiles.value = workspaceManager.listFiles(proj.workspaceDirName)
+      runCommandInTerminal(
+        title = "Setup Script",
+        workingDir = workspaceManager.getProjectDir(proj.workspaceDirName).absolutePath,
+        command = "bash '${script.absolutePath}'",
+        bridge = ExecutionBridge.fromRaw(proj.preferredBridge),
+      )
+    }
+  }
+
 
   fun executeCommandIntoMessage(
     messageId: String,

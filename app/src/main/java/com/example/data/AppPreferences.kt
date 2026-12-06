@@ -15,6 +15,8 @@ data class UserPreferences(
   val languageCode: String = "en",
   val ttsMuted: Boolean = true,
   val externalWorkspaceTreeUri: String? = null,
+  val glassEffectEnabled: Boolean = true,
+  val selectedAiModel: String = "gemini-4-hydrogen",
 )
 
 class AppPreferencesRepository(context: Context) {
@@ -25,6 +27,8 @@ class AppPreferencesRepository(context: Context) {
     val LANGUAGE_CODE = stringPreferencesKey("language_code")
     val TTS_MUTED = booleanPreferencesKey("tts_muted")
     val EXTERNAL_TREE_URI = stringPreferencesKey("external_tree_uri")
+    val GLASS_EFFECT = booleanPreferencesKey("glass_effect_enabled")
+    val SELECTED_AI_MODEL = stringPreferencesKey("selected_ai_model")
   }
 
   val preferences: Flow<UserPreferences> =
@@ -34,6 +38,8 @@ class AppPreferencesRepository(context: Context) {
         languageCode = prefs[Keys.LANGUAGE_CODE] ?: "en",
         ttsMuted = prefs[Keys.TTS_MUTED] ?: true,
         externalWorkspaceTreeUri = prefs[Keys.EXTERNAL_TREE_URI],
+        glassEffectEnabled = prefs[Keys.GLASS_EFFECT] ?: true,
+        selectedAiModel = prefs[Keys.SELECTED_AI_MODEL] ?: "gemini-4-hydrogen",
       )
     }
 
@@ -48,6 +54,14 @@ class AppPreferencesRepository(context: Context) {
 
   suspend fun setTtsMuted(muted: Boolean) {
     dataStore.edit { it[Keys.TTS_MUTED] = muted }
+  }
+
+  suspend fun setGlassEffectEnabled(enabled: Boolean) {
+    dataStore.edit { it[Keys.GLASS_EFFECT] = enabled }
+  }
+
+  suspend fun setSelectedAiModel(model: String) {
+    dataStore.edit { it[Keys.SELECTED_AI_MODEL] = model }
   }
 
   suspend fun setExternalWorkspaceTreeUri(uri: String?) {

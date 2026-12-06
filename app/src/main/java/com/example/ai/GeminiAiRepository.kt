@@ -163,6 +163,7 @@ class GeminiAiRepository {
     thinkEnabled: Boolean,
     searchEnabled: Boolean,
     quotaExhaustedFallbackMsg: String,
+    modelId: String = PRIMARY_MODEL,
   ): Flow<AiStreamEvent> = channelFlow {
     val sysInstruction =
       systemPromptContent(
@@ -178,8 +179,17 @@ class GeminiAiRepository {
     defaultPrimaryLow
     defaultFallback
 
-    val primaryThinking = if (thinkEnabled) ThinkingLevel.MEDIUM else ThinkingLevel.LOW
-    val primaryModel = buildModel(PRIMARY_MODEL, primaryThinking, sysInstruction)
+    val chosenModelId =
+      when (modelId) {
+        "gemini-3.5-flash-lite", "gemini-3.8-flash" -> modelId
+        else -> PRIMARY_MODEL
+      }
+    val primaryThinking =
+      when (chosenModelId) {
+        "gemini-3.5-flash-lite" -> ThinkingLevel.MINIMAL
+        else -> if (thinkEnabled) ThinkingLevel.MEDIUM else ThinkingLevel.LOW
+      }
+    val primaryModel = buildModel(chosenModelId, primaryThinking, sysInstruction)
     val fallbackModel = buildModel(FALLBACK_MODEL, ThinkingLevel.MINIMAL, sysInstruction)
 
     val sdkHistory =

@@ -68,7 +68,7 @@ fun AppNavigation(auth: FirebaseAuth = Firebase.auth) {
     auth.authStateFlow().collectAsStateWithLifecycle(initialValue = auth.currentUser)
   val user = currentUser
 
-  GemiS3Theme(darkTheme = prefs.darkMode) {
+  GemiS3Theme(darkTheme = prefs.darkMode, glassEffect = prefs.glassEffectEnabled) {
     if (user == null) {
       AuthScreen(
         strings = strings,

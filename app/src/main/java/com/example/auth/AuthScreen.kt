@@ -46,6 +46,7 @@ import androidx.credentials.CredentialManager
 import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
 import androidx.credentials.exceptions.GetCredentialCancellationException
+import androidx.credentials.exceptions.NoCredentialException
 import com.example.R
 import com.example.i18n.UiStrings
 import com.example.ui.theme.LocalGemiColors
@@ -137,6 +138,9 @@ fun onGoogleSignInClicked(
     } catch (e: GetCredentialCancellationException) {
       Log.w("Auth", "Google Sign-In flow cancelled or dismissed: ${e.message}", e)
       onAuthCancelled()
+    } catch (e: NoCredentialException) {
+      Log.w("Auth", "No Google credential available on device: ${e.message}")
+      onAuthError("No Google account found on device. Please sign in to Google in Android Settings.")
     } catch (e: Exception) {
       Log.e("Auth", "Google Sign-In failed", e)
       onAuthError(e.localizedMessage ?: "Sign in failed")
@@ -178,7 +182,6 @@ fun GemiWhaleEmblem(
     val h = size.height
     val stroke = Stroke(width = w * 0.085f, cap = StrokeCap.Round)
 
-    // Stylized whale/wave silhouette in #4B7BEC
     val body =
       Path().apply {
         moveTo(w * 0.14f, h * 0.56f)
@@ -189,7 +192,6 @@ fun GemiWhaleEmblem(
       }
     drawPath(body, color = tint)
 
-    // Tail curve
     val tail =
       Path().apply {
         moveTo(w * 0.18f, h * 0.54f)
@@ -197,7 +199,6 @@ fun GemiWhaleEmblem(
       }
     drawPath(tail, color = tint, style = stroke)
 
-    // Ocean wave arc below
     val wave =
       Path().apply {
         moveTo(w * 0.14f, h * 0.80f)
@@ -206,7 +207,6 @@ fun GemiWhaleEmblem(
       }
     drawPath(wave, color = tint, style = Stroke(width = w * 0.075f, cap = StrokeCap.Round))
 
-    // Eye dot
     drawCircle(color = Color.White.copy(alpha = 0.92f), radius = w * 0.035f, center = Offset(w * 0.70f, h * 0.44f))
   }
 }

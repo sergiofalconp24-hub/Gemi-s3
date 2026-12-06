@@ -10,6 +10,16 @@ data class ToolchainStatus(
   val bridgeUsed: ExecutionBridge = ExecutionBridge.INTERNAL_SANDBOX,
 )
 
+data class TerminalSessionState(
+  val title: String,
+  val command: String,
+  val workingDir: String,
+  val logs: List<String>,
+  val isRunning: Boolean,
+  val exitCode: Int?,
+)
+
+
 data class BridgeDiagnostics(
   val termuxInstalled: Boolean,
   val termuxPermissionGranted: Boolean,

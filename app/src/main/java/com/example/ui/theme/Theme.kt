@@ -27,6 +27,8 @@ data class GemiExtendedColors(
   val cardBorder: Color,
   val homeIndicator: Color,
   val brandBlue: Color,
+  val isGlass: Boolean = false,
+  val glassHighlight: Color = Color.Transparent,
 )
 
 private val DarkExtended =
@@ -49,6 +51,7 @@ private val DarkExtended =
     cardBorder = Color(0xFF262A33),
     homeIndicator = DarkHomeIndicator,
     brandBlue = BrandBlue,
+    isGlass = false,
   )
 
 private val LightExtended =
@@ -71,6 +74,55 @@ private val LightExtended =
     cardBorder = Color(0xFFDCDFE5),
     homeIndicator = LightHomeIndicator,
     brandBlue = BrandBlue,
+    isGlass = false,
+  )
+
+private val DarkGlassExtended =
+  GemiExtendedColors(
+    background = Color(0xFF07090E),
+    drawerBackground = Color(0xF210141D),
+    composerBg = Color(0xD9171C28),
+    composerBorder = Color(0x3D7297D6),
+    textPrimary = DarkTextPrimary,
+    iconTint = DarkIconTint,
+    mutedPlaceholder = Color(0xFF8692A6),
+    activeChipBg = Color(0x404B7BEC),
+    activeChipBorder = Color(0x804B7BEC),
+    activeChipText = Color(0xFF8AB4F8),
+    inactiveChipBg = Color(0x2E252D3D),
+    inactiveChipBorder = Color(0x33FFFFFF),
+    inactiveChipText = Color(0xFFBAC5D6),
+    userBubbleBg = Color(0xD01E273B),
+    cardBg = Color(0xC4141924),
+    cardBorder = Color(0x29FFFFFF),
+    homeIndicator = Color(0xFF5A6678),
+    brandBlue = BrandBlue,
+    isGlass = true,
+    glassHighlight = Color(0x2EFFFFFF),
+  )
+
+private val LightGlassExtended =
+  GemiExtendedColors(
+    background = Color(0xFFF0F3F8),
+    drawerBackground = Color(0xF2FAFCFF),
+    composerBg = Color(0xE8FFFFFF),
+    composerBorder = Color(0x66FFFFFF),
+    textPrimary = LightTextPrimary,
+    iconTint = LightIconTint,
+    mutedPlaceholder = Color(0xFF6B7280),
+    activeChipBg = Color(0x334B7BEC),
+    activeChipBorder = Color(0x664B7BEC),
+    activeChipText = Color(0xFF1A56DB),
+    inactiveChipBg = Color(0x70E4EAF4),
+    inactiveChipBorder = Color(0x80FFFFFF),
+    inactiveChipText = Color(0xFF4B5563),
+    userBubbleBg = Color(0xEAEFF6FD),
+    cardBg = Color(0xDCFFFFFF),
+    cardBorder = Color(0x80D5DFEE),
+    homeIndicator = Color(0xFF9CA3AF),
+    brandBlue = BrandBlue,
+    isGlass = true,
+    glassHighlight = Color(0x66FFFFFF),
   )
 
 val LocalGemiColors = staticCompositionLocalOf { DarkExtended }
@@ -104,9 +156,16 @@ private val GemiLightScheme =
 @Composable
 fun GemiS3Theme(
   darkTheme: Boolean = true,
+  glassEffect: Boolean = false,
   content: @Composable () -> Unit,
 ) {
-  val extended = if (darkTheme) DarkExtended else LightExtended
+  val extended =
+    when {
+      glassEffect && darkTheme -> DarkGlassExtended
+      glassEffect && !darkTheme -> LightGlassExtended
+      darkTheme -> DarkExtended
+      else -> LightExtended
+    }
   val scheme = if (darkTheme) GemiDarkScheme else GemiLightScheme
   CompositionLocalProvider(LocalGemiColors provides extended) {
     MaterialTheme(colorScheme = scheme, typography = Typography, content = content)

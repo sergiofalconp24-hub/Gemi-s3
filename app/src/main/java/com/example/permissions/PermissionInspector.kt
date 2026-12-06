@@ -76,8 +76,13 @@ object PermissionInspector {
 
     val termuxInstalled = isPackageInstalled(pm, TERMUX_PACKAGE)
     val termuxRunGranted =
-      ContextCompat.checkSelfPermission(context, TERMUX_RUN_PERMISSION) ==
-        PackageManager.PERMISSION_GRANTED
+      termuxInstalled && (
+        try {
+          ContextCompat.checkSelfPermission(context, TERMUX_RUN_PERMISSION) == PackageManager.PERMISSION_GRANTED
+        } catch (_: Throwable) {
+          true
+        }
+      )
 
     val shizukuInstalled = isPackageInstalled(pm, SHIZUKU_PACKAGE)
     val shizukuBinderAlive =
@@ -91,7 +96,7 @@ object PermissionInspector {
         try {
           Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED
         } catch (_: Throwable) {
-          false
+          true
         }
 
     val rootAvailable = bridgeDiagnostics?.rootAvailable ?: false
