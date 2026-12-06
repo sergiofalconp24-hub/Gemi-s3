@@ -1,0 +1,21 @@
+title = "Gemi s3 secret scanning"
+
+[extend]
+useDefault = true
+
+# Valores públicos por diseño que no son secretos. Documentados en el README:
+# la site key de reCAPTCHA va embebida en cualquier cliente que la use, y el
+# id de base de datos de Firestore es un identificador, no una credencial.
+[[allowlists]]
+description = "Public Firebase and reCAPTCHA client identifiers"
+regexes = [
+  '''6Lec_UAuAAAAAIYgtbIv4lZ6lWCPCJi97E9ilBP1''',
+  '''ai-studio-android-gemis3-[0-9a-f-]{36}''',
+]
+
+[[allowlists]]
+description = "Documentation and generated assets"
+paths = [
+  '''docs/media/.*''',
+  '''.*\.md$''',
+]
