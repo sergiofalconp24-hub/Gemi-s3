@@ -106,6 +106,7 @@ enum class FileActionType {
   DELETE,
   EXPORT_PDF,
   RUN_COMMAND,
+  GITHUB,
 }
 
 enum class ApprovalStatus {
@@ -123,6 +124,10 @@ data class FileProposal(
   val proposedContent: String? = null,
   val previousContentSnippet: String? = null,
   val commandToRun: String? = null,
+  val githubOp: String? = null,
+  val githubPath: String? = null,
+  val githubQuery: String? = null,
+  val githubTitle: String? = null,
   val status: ApprovalStatus = ApprovalStatus.PENDING,
   val resultMessage: String? = null,
   val exportedFilePath: String? = null,

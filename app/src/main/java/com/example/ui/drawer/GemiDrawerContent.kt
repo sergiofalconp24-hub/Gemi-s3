@@ -1,6 +1,7 @@
 package com.example.ui.drawer
 
 import android.content.Intent
+import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
@@ -9,6 +10,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -23,6 +26,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.platform.LocalContext
@@ -39,6 +43,7 @@ import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.LightMode
+import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Security
 import androidx.compose.material.icons.outlined.Terminal
@@ -64,9 +69,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -80,7 +89,9 @@ import com.example.model.ExecutionBridge
 import com.example.model.ProjectEntity
 import com.example.model.ProjectStack
 import com.example.permissions.PermissionStatusSnapshot
+import com.example.ui.theme.LiquidBackdrop
 import com.example.ui.theme.LocalGemiColors
+import com.example.ui.theme.liquidGlass
 import com.example.ui.theme.StatusAmber
 import com.example.ui.theme.StatusGreen
 import com.example.ui.theme.StatusRed
@@ -107,6 +118,7 @@ fun GemiDrawerContent(
   onToggleGlassEffect: (Boolean) -> Unit,
   onSelectAiModel: (String) -> Unit,
   onSelectLanguage: (String) -> Unit,
+  onSaveGitHub: (String, String) -> Unit,
   onRequestNotifications: () -> Unit,
   onRequestStorage: () -> Unit,
   onRequestAllFilesExternal: () -> Unit,
@@ -121,433 +133,460 @@ fun GemiDrawerContent(
   onSignOut: () -> Unit,
 ) {
   val colors = LocalGemiColors.current
+  val context = LocalContext.current
   var showCreateProjectDialog by remember { mutableStateOf(false) }
   var showPermissionsDialog by remember { mutableStateOf(false) }
+  var showGitHubDialog by remember { mutableStateOf(false) }
 
   ModalDrawerSheet(
-    drawerContainerColor = colors.drawerBackground,
+    drawerContainerColor = if (colors.isGlass) Color.Transparent else colors.drawerBackground,
     modifier = Modifier.widthIn(max = 340.dp).fillMaxHeight(),
   ) {
-    Column(
-      modifier =
-        Modifier.fillMaxWidth()
-          .verticalScroll(rememberScrollState())
-          .padding(horizontal = 16.dp, vertical = 18.dp),
-      verticalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-      // 1. Projects
-      Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-      ) {
-        Text(
-          text = strings.drawerProjects,
-          color = colors.textPrimary,
-          fontSize = 14.sp,
-          fontWeight = FontWeight.SemiBold,
-        )
-        IconButton(
-          onClick = { showCreateProjectDialog = true },
-          modifier = Modifier.testTag("drawer_new_project_btn"),
-        ) {
-          Icon(Icons.Outlined.Add, contentDescription = strings.drawerNewProject, tint = colors.brandBlue)
-        }
+    Box(Modifier.fillMaxSize()) {
+      if (colors.isGlass) {
+        LiquidBackdrop(modifier = Modifier.fillMaxSize(), dark = prefs.darkMode)
       }
-
-      Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        projects.forEach { proj ->
-          val isSelected = proj.id == activeProject?.id
-          Surface(
-            shape = RoundedCornerShape(12.dp),
-            color = if (isSelected) colors.activeChipBg else colors.cardBg,
-            border = BorderStroke(1.dp, if (isSelected) colors.activeChipBorder else colors.cardBorder),
-            modifier =
-              Modifier.fillMaxWidth().clickable { onSelectProject(proj.id) },
-          ) {
-            Row(
-              modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-              verticalAlignment = Alignment.CenterVertically,
-              horizontalArrangement = Arrangement.SpaceBetween,
+      Column(
+        modifier =
+          Modifier.fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 14.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+      ) {
+        // Account
+        GlassCard {
+          Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+              modifier =
+                Modifier.size(38.dp)
+                  .background(
+                    Brush.linearGradient(listOf(colors.brandBlue, colors.brandBlue.copy(alpha = 0.55f))),
+                    CircleShape,
+                  ),
+              contentAlignment = Alignment.Center,
             ) {
-              Column(modifier = Modifier.weight(1f)) {
+              Text(
+                text = initialsOf(userDisplayName.ifBlank { userEmail }),
+                color = Color.White,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Bold,
+              )
+            }
+            Spacer(Modifier.width(10.dp))
+            Column(modifier = Modifier.weight(1f)) {
+              Text(
+                text = userDisplayName.ifBlank { strings.drawerProjects },
+                color = colors.textPrimary,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+              )
+              if (userEmail.isNotBlank()) {
                 Text(
-                  text = proj.name,
-                  color = if (isSelected) colors.activeChipText else colors.textPrimary,
-                  fontSize = 13.sp,
-                  fontWeight = FontWeight.Medium,
+                  text = userEmail,
+                  color = colors.mutedPlaceholder,
+                  fontSize = 11.sp,
                   maxLines = 1,
                   overflow = TextOverflow.Ellipsis,
                 )
-                Text(
-                  text = "${proj.stack} • ${proj.preferredBridge}",
-                  color = colors.mutedPlaceholder,
-                  fontSize = 11.sp,
-                )
               }
-              if (projects.size > 1) {
-                IconButton(onClick = { onDeleteProject(proj.id) }) {
+              Text(
+                text = REPO_DISPLAY_URL,
+                color = colors.brandBlue,
+                fontSize = 10.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier =
+                  Modifier.clip(RoundedCornerShape(4.dp))
+                    .clickable {
+                      runCatching {
+                        context.startActivity(
+                          Intent(Intent.ACTION_VIEW, Uri.parse(REPO_URL))
+                        )
+                      }
+                    }
+                    .padding(vertical = 1.dp),
+              )
+            }
+            IconButton(
+              onClick = onSignOut,
+              modifier = Modifier.testTag("sign_out_button"),
+            ) {
+              Icon(
+                Icons.AutoMirrored.Outlined.Logout,
+                contentDescription = strings.drawerSignOut,
+                tint = StatusRed,
+                modifier = Modifier.size(18.dp),
+              )
+            }
+          }
+        }
+
+        // Projects
+        GlassCard {
+          Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+          ) {
+            Text(
+              text = strings.drawerProjects,
+              color = colors.textPrimary,
+              fontSize = 13.sp,
+              fontWeight = FontWeight.SemiBold,
+            )
+            IconButton(
+              onClick = { showCreateProjectDialog = true },
+              modifier = Modifier.size(32.dp).testTag("drawer_new_project_btn"),
+            ) {
+              Icon(Icons.Outlined.Add, contentDescription = strings.drawerNewProject, tint = colors.brandBlue, modifier = Modifier.size(18.dp))
+            }
+          }
+
+          Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            projects.forEach { proj ->
+              val isSelected = proj.id == activeProject?.id
+              Row(
+                modifier =
+                  Modifier.fillMaxWidth()
+                    .background(
+                      if (isSelected) colors.activeChipBg else Color.Transparent,
+                      RoundedCornerShape(10.dp),
+                    )
+                    .clip(RoundedCornerShape(10.dp))
+                    .clickable { onSelectProject(proj.id) }
+                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+              ) {
+                Column(modifier = Modifier.weight(1f)) {
+                  Text(
+                    text = proj.name,
+                    color = if (isSelected) colors.activeChipText else colors.textPrimary,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                  )
+                  Text(
+                    text = "${proj.stack} • ${proj.preferredBridge}",
+                    color = colors.mutedPlaceholder,
+                    fontSize = 10.sp,
+                    maxLines = 1,
+                  )
+                }
+                if (projects.size > 1) {
+                  IconButton(onClick = { onDeleteProject(proj.id) }, modifier = Modifier.size(28.dp)) {
+                    Icon(
+                      Icons.Outlined.DeleteOutline,
+                      contentDescription = strings.deleteLabel,
+                      tint = colors.mutedPlaceholder,
+                      modifier = Modifier.size(16.dp),
+                    )
+                  }
+                }
+              }
+            }
+          }
+        }
+
+        // History
+        if (sessions.isNotEmpty()) {
+          GlassCard {
+            Text(
+              text = strings.drawerHistory,
+              color = colors.textPrimary,
+              fontSize = 13.sp,
+              fontWeight = FontWeight.SemiBold,
+            )
+            Spacer(Modifier.height(4.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+              sessions.take(5).forEach { sess ->
+                val selected = sess.id == activeSessionId
+                Row(
+                  modifier =
+                    Modifier.fillMaxWidth()
+                      .background(
+                        if (selected) colors.activeChipBg else Color.Transparent,
+                        RoundedCornerShape(8.dp),
+                      )
+                      .clip(RoundedCornerShape(8.dp))
+                      .clickable { onSelectSession(sess.id) }
+                      .padding(horizontal = 8.dp, vertical = 7.dp),
+                  verticalAlignment = Alignment.CenterVertically,
+                ) {
                   Icon(
-                    Icons.Outlined.DeleteOutline,
-                    contentDescription = strings.deleteLabel,
-                    tint = colors.mutedPlaceholder,
-                    modifier = Modifier.size(18.dp),
+                    Icons.Outlined.ChatBubbleOutline,
+                    contentDescription = null,
+                    tint = if (selected) colors.activeChipText else colors.mutedPlaceholder,
+                    modifier = Modifier.size(14.dp),
+                  )
+                  Spacer(Modifier.width(8.dp))
+                  Text(
+                    text = sess.title,
+                    color = if (selected) colors.activeChipText else colors.textPrimary,
+                    fontSize = 12.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                   )
                 }
               }
             }
           }
         }
-      }
 
-      // Chat History for active project
-      if (sessions.isNotEmpty()) {
-        Text(
-          text = strings.drawerHistory,
-          color = colors.textPrimary,
-          fontSize = 13.sp,
-          fontWeight = FontWeight.SemiBold,
-        )
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-          sessions.take(8).forEach { sess ->
-            val selected = sess.id == activeSessionId
-            Row(
-              modifier =
-                Modifier.fillMaxWidth()
-                  .background(
-                    if (selected) colors.activeChipBg else Color.Transparent,
-                    RoundedCornerShape(10.dp),
-                  )
-                  .clickable { onSelectSession(sess.id) }
-                  .padding(horizontal = 10.dp, vertical = 8.dp),
-              verticalAlignment = Alignment.CenterVertically,
-            ) {
-              Icon(
-                Icons.Outlined.ChatBubbleOutline,
-                contentDescription = null,
-                tint = if (selected) colors.activeChipText else colors.mutedPlaceholder,
-                modifier = Modifier.size(15.dp),
-              )
+        // Appearance
+        GlassCard {
+          Text(
+            text = strings.drawerAppearance,
+            color = colors.textPrimary,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.SemiBold,
+          )
+          Spacer(Modifier.height(6.dp))
+          SettingRow(
+            icon = if (prefs.darkMode) Icons.Outlined.DarkMode else Icons.Outlined.LightMode,
+            title = if (prefs.darkMode) strings.drawerDarkMode else strings.drawerLightMode,
+          ) {
+            Switch(
+              checked = prefs.darkMode,
+              onCheckedChange = onToggleDarkMode,
+              modifier = Modifier.testTag("theme_mode_switch"),
+            )
+          }
+          SettingRow(
+            icon = Icons.Outlined.AutoAwesome,
+            title = strings.drawerGlassEffect,
+            subtitle = if (strings.languageCode == "es") "Vidrio líquido con reflejos vivos" else "Liquid glass with live highlights",
+            tint = colors.brandBlue,
+          ) {
+            Switch(
+              checked = prefs.glassEffectEnabled,
+              onCheckedChange = onToggleGlassEffect,
+              modifier = Modifier.testTag("glass_effect_switch"),
+            )
+          }
+          SettingRow(icon = Icons.Outlined.Language, title = strings.drawerLanguage) {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+              LanguageChip(label = "EN", selected = prefs.languageCode != "es", onClick = { onSelectLanguage("en") })
+              LanguageChip(label = "ES", selected = prefs.languageCode == "es", onClick = { onSelectLanguage("es") })
+            }
+          }
+        }
+
+        // AI model
+        GlassCard {
+          Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+          ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+              Icon(Icons.Outlined.AutoAwesome, contentDescription = null, tint = colors.brandBlue, modifier = Modifier.size(16.dp))
               Spacer(Modifier.width(8.dp))
+              Text(strings.drawerAiModel, color = colors.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            }
+            Surface(shape = RoundedCornerShape(999.dp), color = StatusGreen.copy(alpha = 0.16f)) {
               Text(
-                text = sess.title,
-                color = if (selected) colors.activeChipText else colors.textPrimary,
-                fontSize = 12.sp,
+                text = "FREE",
+                color = StatusGreen,
+                fontSize = 9.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+              )
+            }
+          }
+          Spacer(Modifier.height(4.dp))
+
+          val freeModels =
+            listOf(
+              Triple("gemini-4-hydrogen", "Gemini 4 Hydrogen", if (strings.languageCode == "es") "Insignia • Inteligencia superior" else "Flagship • Higher intelligence"),
+              Triple("gemini-3.5-flash-lite", "Gemini 3.5 Flash-Lite", if (strings.languageCode == "es") "Ultra rápido • Menor latencia" else "Ultra fast • Minimal latency"),
+              Triple("gemini-3.8-flash", "Gemini 3.8 Flash", if (strings.languageCode == "es") "Equilibrado • Multimodal" else "Balanced • Multimodal"),
+            )
+
+          Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            freeModels.forEach { (modelId, modelName, modelDesc) ->
+              val isSelected = prefs.selectedAiModel == modelId
+              Row(
+                modifier =
+                  Modifier.fillMaxWidth()
+                    .background(
+                      if (isSelected) colors.activeChipBg else Color.Transparent,
+                      RoundedCornerShape(9.dp),
+                    )
+                    .clip(RoundedCornerShape(9.dp))
+                    .clickable { onSelectAiModel(modelId) }
+                    .padding(horizontal = 9.dp, vertical = 7.dp),
+                verticalAlignment = Alignment.CenterVertically,
+              ) {
+                Column(modifier = Modifier.weight(1f)) {
+                  Text(
+                    text = modelName,
+                    color = if (isSelected) colors.activeChipText else colors.textPrimary,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                  )
+                  Text(text = modelDesc, color = colors.mutedPlaceholder, fontSize = 10.sp, maxLines = 1)
+                }
+                if (isSelected) {
+                  Icon(Icons.Outlined.Check, contentDescription = null, tint = colors.brandBlue, modifier = Modifier.size(15.dp))
+                }
+              }
+            }
+          }
+        }
+
+        // Environment
+        GlassCard {
+          Text(
+            text = strings.drawerSandbox,
+            color = colors.textPrimary,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.SemiBold,
+          )
+          Spacer(Modifier.height(6.dp))
+
+          val totalPerms = 9
+          val grantedPerms =
+            listOf(
+              permSnapshot.notificationsGranted,
+              permSnapshot.sharedStorageGranted,
+              permSnapshot.allFilesExternalGranted,
+              permSnapshot.cameraGranted,
+              permSnapshot.batteryUnrestrictedGranted,
+              permSnapshot.systemConfigAccessible,
+              permSnapshot.termuxInstalled && permSnapshot.termuxRunCommandGranted,
+              permSnapshot.shizukuGranted,
+              permSnapshot.rootAvailable,
+            ).count { it }
+
+          Row(
+            modifier =
+              Modifier.fillMaxWidth()
+                .clip(RoundedCornerShape(10.dp))
+                .clickable { showPermissionsDialog = true }
+                .padding(vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+          ) {
+            Icon(Icons.Outlined.Security, contentDescription = null, tint = colors.brandBlue, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(10.dp))
+            Column(modifier = Modifier.weight(1f)) {
+              Text(strings.drawerPermissions, color = colors.textPrimary, fontSize = 12.sp)
+              Text(
+                text = "$grantedPerms/$totalPerms",
+                color = if (grantedPerms == totalPerms) StatusGreen else StatusAmber,
+                fontSize = 10.sp,
+              )
+            }
+            Icon(
+              Icons.AutoMirrored.Outlined.NavigateNext,
+              contentDescription = strings.drawerOpenPermissions,
+              tint = colors.iconTint,
+              modifier = Modifier.size(16.dp),
+            )
+          }
+
+          FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+            verticalArrangement = Arrangement.spacedBy(5.dp),
+          ) {
+            val displayedTools =
+              if (toolchains.isEmpty()) {
+                listOf("python3", "node", "git", "rustc", "go", "kotlinc", "g++", "dotnet")
+                  .map { ToolchainStatus(it, available = false) }
+              } else {
+                toolchains
+              }
+            displayedTools.forEach { tc ->
+              Surface(
+                shape = RoundedCornerShape(999.dp),
+                color = if (tc.available) StatusGreen.copy(alpha = 0.16f) else colors.cardBg,
+                border = BorderStroke(1.dp, if (tc.available) StatusGreen else colors.cardBorder),
+              ) {
+                Text(
+                  text = tc.tool,
+                  color = if (tc.available) StatusGreen else colors.mutedPlaceholder,
+                  fontSize = 10.sp,
+                  modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
+                )
+              }
+            }
+          }
+
+          Spacer(Modifier.height(6.dp))
+
+          Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(
+              onClick = onRunSetupScript,
+              shape = RoundedCornerShape(10.dp),
+              modifier = Modifier.weight(1f).heightIn(min = 40.dp),
+              contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+            ) {
+              Icon(Icons.Outlined.Terminal, contentDescription = null, modifier = Modifier.size(15.dp))
+              Spacer(Modifier.width(6.dp))
+              Text(strings.drawerRunSetupScript, fontSize = 11.sp, maxLines = 1)
+            }
+            OutlinedButton(
+              onClick = onInspectWorkspace,
+              shape = RoundedCornerShape(10.dp),
+              modifier = Modifier.weight(1f).heightIn(min = 40.dp),
+              contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+            ) {
+              Icon(Icons.Outlined.FolderOpen, contentDescription = null, modifier = Modifier.size(15.dp))
+              Spacer(Modifier.width(6.dp))
+              Text(strings.drawerOpenWorkspace, fontSize = 11.sp, maxLines = 1)
+            }
+          }
+        }
+
+        // GitHub
+        GlassCard {
+          Row(
+            modifier =
+              Modifier.fillMaxWidth()
+                .clip(RoundedCornerShape(10.dp))
+                .clickable { showGitHubDialog = true }
+                .padding(vertical = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+          ) {
+            Icon(Icons.Outlined.Public, contentDescription = null, tint = colors.brandBlue, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(10.dp))
+            Column(modifier = Modifier.weight(1f)) {
+              Text("GitHub", color = colors.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+              Text(
+                text =
+                  when {
+                    !prefs.githubToken.isNullOrBlank() && !prefs.githubDefaultRepo.isNullOrBlank() ->
+                      prefs.githubDefaultRepo.orEmpty()
+                    !prefs.githubToken.isNullOrBlank() ->
+                      if (strings.languageCode == "es") "Token guardado • sin repositorio por defecto" else "Token saved • no default repo"
+                    else ->
+                      if (strings.languageCode == "es") "Conecta un token para trabajar con repositorios" else "Connect a token to work with repositories"
+                  },
+                color = colors.mutedPlaceholder,
+                fontSize = 10.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
               )
             }
-          }
-        }
-      }
-
-      HorizontalDivider(color = colors.cardBorder)
-
-      // 2. Theme & Language
-      Text(
-        text = strings.drawerAppearance,
-        color = colors.textPrimary,
-        fontSize = 14.sp,
-        fontWeight = FontWeight.SemiBold,
-      )
-
-      Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-      ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-          Icon(
-            if (prefs.darkMode) Icons.Outlined.DarkMode else Icons.Outlined.LightMode,
-            contentDescription = null,
-            tint = colors.iconTint,
-            modifier = Modifier.size(18.dp),
-          )
-          Spacer(Modifier.width(8.dp))
-          Text(
-            text = if (prefs.darkMode) strings.drawerDarkMode else strings.drawerLightMode,
-            color = colors.textPrimary,
-            fontSize = 13.sp,
-          )
-        }
-        Switch(
-          checked = prefs.darkMode,
-          onCheckedChange = onToggleDarkMode,
-          modifier = Modifier.testTag("theme_mode_switch"),
-        )
-      }
-
-      Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-      ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-          Icon(
-            Icons.Outlined.AutoAwesome,
-            contentDescription = null,
-            tint = colors.brandBlue,
-            modifier = Modifier.size(18.dp),
-          )
-          Spacer(Modifier.width(8.dp))
-          Text(
-            text = strings.drawerGlassEffect,
-            color = colors.textPrimary,
-            fontSize = 13.sp,
-          )
-        }
-        Switch(
-          checked = prefs.glassEffectEnabled,
-          onCheckedChange = onToggleGlassEffect,
-          modifier = Modifier.testTag("glass_effect_switch"),
-        )
-      }
-
-      Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-      ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-          Icon(Icons.Outlined.Language, contentDescription = null, tint = colors.iconTint, modifier = Modifier.size(18.dp))
-          Spacer(Modifier.width(8.dp))
-          Text(strings.drawerLanguage, color = colors.textPrimary, fontSize = 13.sp)
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-          LanguageChip(
-            label = "EN",
-            selected = prefs.languageCode != "es",
-            onClick = { onSelectLanguage("en") },
-          )
-          LanguageChip(
-            label = "ES",
-            selected = prefs.languageCode == "es",
-            onClick = { onSelectLanguage("es") },
-          )
-        }
-      }
-
-      // Free Gemini AI Models Selection
-      Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Row(
-          modifier = Modifier.fillMaxWidth(),
-          horizontalArrangement = Arrangement.SpaceBetween,
-          verticalAlignment = Alignment.CenterVertically,
-        ) {
-          Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Outlined.AutoAwesome, contentDescription = null, tint = colors.brandBlue, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(8.dp))
-            Text(strings.drawerAiModel, color = colors.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-          }
-          Surface(
-            shape = RoundedCornerShape(999.dp),
-            color = StatusGreen.copy(alpha = 0.16f),
-          ) {
-            Text(
-              text = "FREE",
-              color = StatusGreen,
-              fontSize = 10.sp,
-              fontWeight = FontWeight.Bold,
-              modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+            Icon(
+              Icons.AutoMirrored.Outlined.NavigateNext,
+              contentDescription = null,
+              tint = colors.iconTint,
+              modifier = Modifier.size(16.dp),
             )
           }
         }
 
-        val freeModels = listOf(
-          Triple("gemini-4-hydrogen", "Gemini 4 Hydrogen", if (strings.languageCode == "es") "Insignia • Inteligencia superior" else "Flagship • Higher intelligence"),
-          Triple("gemini-3.5-flash-lite", "Gemini 3.5 Flash-Lite", if (strings.languageCode == "es") "Ultra rápido • Menor latencia" else "Ultra fast • Minimal latency"),
-          Triple("gemini-3.8-flash", "Gemini 3.8 Flash", if (strings.languageCode == "es") "Equilibrado • Multimodal" else "Balanced • Multimodal"),
-        )
-
-        freeModels.forEach { (modelId, modelName, modelDesc) ->
-          val isSelected = prefs.selectedAiModel == modelId
-          Surface(
-            shape = RoundedCornerShape(10.dp),
-            color = if (isSelected) colors.activeChipBg else colors.cardBg,
-            border = BorderStroke(1.dp, if (isSelected) colors.activeChipBorder else colors.cardBorder),
-            modifier = Modifier.fillMaxWidth().clickable { onSelectAiModel(modelId) },
-          ) {
-            Row(
-              modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
-              verticalAlignment = Alignment.CenterVertically,
-              horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-              Column(modifier = Modifier.weight(1f)) {
-                Text(
-                  text = modelName,
-                  color = if (isSelected) colors.activeChipText else colors.textPrimary,
-                  fontSize = 12.sp,
-                  fontWeight = FontWeight.SemiBold,
-                )
-                Text(
-                  text = modelDesc,
-                  color = colors.mutedPlaceholder,
-                  fontSize = 10.sp,
-                )
-              }
-              if (isSelected) {
-                Icon(
-                  Icons.Outlined.Check,
-                  contentDescription = "Selected",
-                  tint = colors.brandBlue,
-                  modifier = Modifier.size(16.dp),
-                )
-              }
-            }
-          }
-        }
-      }
-
-      HorizontalDivider(color = colors.cardBorder)
-
-      // 3. Permissions & Privileges (Menú Aparte)
-      val totalPerms = 9
-      val grantedPerms = listOf(
-        permSnapshot.notificationsGranted,
-        permSnapshot.sharedStorageGranted,
-        permSnapshot.allFilesExternalGranted,
-        permSnapshot.cameraGranted,
-        permSnapshot.batteryUnrestrictedGranted,
-        permSnapshot.systemConfigAccessible,
-        permSnapshot.termuxInstalled && permSnapshot.termuxRunCommandGranted,
-        permSnapshot.shizukuGranted,
-        permSnapshot.rootAvailable,
-      ).count { it }
-
-      Surface(
-        shape = RoundedCornerShape(12.dp),
-        color = colors.cardBg,
-        border = BorderStroke(1.dp, colors.cardBorder),
-        modifier = Modifier.fillMaxWidth().clickable { showPermissionsDialog = true },
-      ) {
-        Row(
-          modifier = Modifier.fillMaxWidth().padding(12.dp),
-          verticalAlignment = Alignment.CenterVertically,
-          horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-          Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-            Icon(Icons.Outlined.Security, contentDescription = null, tint = colors.brandBlue, modifier = Modifier.size(20.dp))
-            Spacer(Modifier.width(10.dp))
-            Column {
-              Text(
-                text = strings.drawerPermissions,
-                color = colors.textPrimary,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.SemiBold,
-              )
-              Text(
-                text = if (strings.languageCode == "es") "$grantedPerms de $totalPerms concedidos • Toca para gestionar" else "$grantedPerms of $totalPerms granted • Tap to manage",
-                color = if (grantedPerms == totalPerms) StatusGreen else StatusAmber,
-                fontSize = 11.sp,
-              )
-            }
-          }
-          Icon(
-            Icons.AutoMirrored.Outlined.NavigateNext,
-            contentDescription = strings.drawerOpenPermissions,
-            tint = colors.iconTint,
-            modifier = Modifier.size(18.dp),
-          )
-        }
-      }
-
-      HorizontalDivider(color = colors.cardBorder)
-
-      // 4. Isolated Environment & Toolchains
-      Text(
-        text = strings.drawerSandbox,
-        color = colors.textPrimary,
-        fontSize = 14.sp,
-        fontWeight = FontWeight.SemiBold,
-      )
-
-      FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-      ) {
-        val displayedTools =
-          if (toolchains.isEmpty()) {
-            listOf("python3", "node", "git", "rustc", "go", "kotlinc", "g++", "dotnet")
-              .map { ToolchainStatus(it, available = false) }
-          } else {
-            toolchains
-          }
-        displayedTools.forEach { tc ->
-          Surface(
-            shape = RoundedCornerShape(999.dp),
-            color = if (tc.available) StatusGreen.copy(alpha = 0.16f) else colors.cardBg,
-            border = BorderStroke(1.dp, if (tc.available) StatusGreen else colors.cardBorder),
-          ) {
-            Text(
-              text = tc.tool,
-              color = if (tc.available) StatusGreen else colors.mutedPlaceholder,
-              fontSize = 11.sp,
-              modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-            )
-          }
-        }
-      }
-
-      OutlinedButton(
-        onClick = onRunSetupScript,
-        shape = RoundedCornerShape(12.dp),
-        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-      ) {
-        Icon(Icons.Outlined.Terminal, contentDescription = null, modifier = Modifier.size(16.dp))
-        Spacer(Modifier.width(8.dp))
-        Text(strings.drawerRunSetupScript, fontSize = 12.sp)
-      }
-
-      OutlinedButton(
-        onClick = onInspectWorkspace,
-        shape = RoundedCornerShape(12.dp),
-        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-      ) {
-        Icon(Icons.Outlined.FolderOpen, contentDescription = null, modifier = Modifier.size(16.dp))
-        Spacer(Modifier.width(8.dp))
-        Text(strings.drawerOpenWorkspace, fontSize = 12.sp)
-      }
-
-      HorizontalDivider(color = colors.cardBorder)
-
-      // 5. Secure Sign-Out
-      Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(
-          text = userDisplayName.ifBlank { userEmail },
-          color = colors.textPrimary,
-          fontSize = 13.sp,
-          fontWeight = FontWeight.Medium,
+          text = "Gemi s3 • Created by Sergio Falcón and Google IA Studio",
+          color = colors.mutedPlaceholder,
+          fontSize = 10.sp,
+          textAlign = TextAlign.Center,
+          modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 8.dp),
         )
-        if (userEmail.isNotBlank()) {
-          Text(text = userEmail, color = colors.mutedPlaceholder, fontSize = 11.sp)
-        }
-        Button(
-          onClick = onSignOut,
-          colors =
-            ButtonDefaults.buttonColors(
-              containerColor = StatusRed.copy(alpha = 0.15f),
-              contentColor = StatusRed,
-            ),
-          shape = RoundedCornerShape(12.dp),
-          modifier =
-            Modifier.fillMaxWidth()
-              .heightIn(min = 48.dp)
-              .testTag("sign_out_button"),
-        ) {
-          Icon(Icons.AutoMirrored.Outlined.Logout, contentDescription = null, modifier = Modifier.size(16.dp))
-          Spacer(Modifier.width(8.dp))
-          Text(strings.drawerSignOut, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-        }
       }
-
-      Spacer(Modifier.height(12.dp))
-      Text(
-        text = "Created by Sergio Falcón and Google IA Studio",
-        color = colors.mutedPlaceholder,
-        fontSize = 11.sp,
-        textAlign = TextAlign.Center,
-        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-      )
     }
   }
 
@@ -559,6 +598,19 @@ fun GemiDrawerContent(
         showCreateProjectDialog = false
         onCreateProject(name, stack, bridge, folderUri)
       },
+    )
+  }
+
+  if (showGitHubDialog) {
+    GitHubSettingsDialog(
+      strings = strings,
+      initialToken = prefs.githubToken.orEmpty(),
+      initialRepo = prefs.githubDefaultRepo.orEmpty(),
+      onSave = { token, repo ->
+        showGitHubDialog = false
+        onSaveGitHub(token, repo)
+      },
+      onDismiss = { showGitHubDialog = false },
     )
   }
 
@@ -842,6 +894,121 @@ private fun CreateProjectDialog(
         enabled = name.isNotBlank(),
       ) {
         Text(strings.createLabel)
+      }
+    },
+    dismissButton = {
+      TextButton(onClick = onDismiss) { Text(strings.cancelLabel) }
+    },
+  )
+}
+
+private const val REPO_URL = "https://github.com/sergiofalconp24-hub/Gemi-s3"
+private const val REPO_DISPLAY_URL = "github.com/sergiofalconp24-hub/Gemi-s3"
+
+@Composable
+private fun GlassCard(
+  modifier: Modifier = Modifier,
+  selected: Boolean = false,
+  onClick: (() -> Unit)? = null,
+  content: @Composable ColumnScope.() -> Unit,
+) {
+  val colors = LocalGemiColors.current
+  val shape = RoundedCornerShape(16.dp)
+  Column(
+    modifier =
+      modifier
+        .fillMaxWidth()
+        .then(if (onClick != null) Modifier.clip(shape).clickable { onClick() } else Modifier)
+        .liquidGlass(
+          shape = shape,
+          baseColor = if (selected) colors.activeChipBg else colors.cardBg,
+          borderColor = if (selected) colors.activeChipBorder else colors.cardBorder,
+          enabled = colors.isGlass,
+        )
+        .padding(horizontal = 12.dp, vertical = 10.dp),
+    content = content,
+  )
+}
+
+@Composable
+private fun SettingRow(
+  icon: ImageVector,
+  title: String,
+  subtitle: String? = null,
+  tint: Color = LocalGemiColors.current.iconTint,
+  trailing: @Composable () -> Unit = {},
+) {
+  val colors = LocalGemiColors.current
+  Row(
+    modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+    verticalAlignment = Alignment.CenterVertically,
+  ) {
+    Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(17.dp))
+    Spacer(Modifier.width(10.dp))
+    Column(modifier = Modifier.weight(1f)) {
+      Text(title, color = colors.textPrimary, fontSize = 12.sp)
+      if (subtitle != null) {
+        Text(subtitle, color = colors.mutedPlaceholder, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+      }
+    }
+    trailing()
+  }
+}
+
+private fun initialsOf(value: String): String {
+  val parts = value.trim().split(" ", "@", ".", "_").filter { it.isNotBlank() }
+  val letters = parts.take(2).mapNotNull { part -> part.firstOrNull()?.uppercaseChar() }
+  return if (letters.isEmpty()) "G" else letters.joinToString("")
+}
+
+@Composable
+private fun GitHubSettingsDialog(
+  strings: UiStrings,
+  initialToken: String,
+  initialRepo: String,
+  onSave: (String, String) -> Unit,
+  onDismiss: () -> Unit,
+) {
+  val spanish = strings.languageCode == "es"
+  var token by remember { mutableStateOf(initialToken) }
+  var repo by remember { mutableStateOf(initialRepo) }
+
+  AlertDialog(
+    onDismissRequest = onDismiss,
+    title = { Text(if (spanish) "GitHub" else "GitHub") },
+    text = {
+      Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(
+          text =
+            if (spanish) {
+              "Pega un token personal (fine-grained o classic) con permisos de lectura y, si quieres que la IA escriba, Contents e Issues. Se guarda solo en este dispositivo."
+            } else {
+              "Paste a personal access token (fine-grained or classic) with read access, plus Contents and Issues if you want the assistant to write. It stays on this device."
+            },
+          fontSize = 11.sp,
+          color = LocalGemiColors.current.mutedPlaceholder,
+        )
+        OutlinedTextField(
+          value = token,
+          onValueChange = { token = it },
+          label = { Text(if (spanish) "Token" else "Token") },
+          singleLine = true,
+          visualTransformation = PasswordVisualTransformation(),
+          modifier = Modifier.fillMaxWidth(),
+        )
+        OutlinedTextField(
+          value = repo,
+          onValueChange = { repo = it },
+          label = { Text(if (spanish) "Repositorio por defecto" else "Default repository") },
+          placeholder = { Text("usuario/repositorio") },
+          singleLine = true,
+          modifier = Modifier.fillMaxWidth(),
+        )
+      }
+    },
+    confirmButton = {
+      TextButton(onClick = { onSave(token.trim(), repo.trim()) }) {
+        Text(if (spanish) "Guardar" else "Save")
       }
     },
     dismissButton = {

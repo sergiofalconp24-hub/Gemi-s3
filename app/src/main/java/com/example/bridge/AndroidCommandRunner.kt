@@ -16,6 +16,7 @@ import java.io.BufferedReader
 import java.io.File
 import java.io.InputStreamReader
 import java.util.UUID
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -40,7 +41,25 @@ class AndroidCommandRunner(
   override fun execute(request: CommandRequest): Flow<CommandOutputEvent> = channelFlow {
     val jobId = "job_${UUID.randomUUID().toString().take(8)}"
     val startedAt = System.currentTimeMillis()
-    val diagnostics = diagnoseBridges()
+    // Diagnostics touch Shizuku, root probes and the filesystem: any of them can throw on an
+    // unusual ROM. A failure there must never take the whole app down.
+    val diagnostics =
+      try {
+        diagnoseBridges()
+      } catch (e: CancellationException) {
+        throw e
+      } catch (e: Exception) {
+        BridgeDiagnostics(
+          termuxInstalled = false,
+          termuxPermissionGranted = false,
+          termuxAllowExternalAppsOk = null,
+          shizukuInstalled = false,
+          shizukuBinderAlive = false,
+          shizukuPermissionGranted = false,
+          rootAvailable = false,
+          diagnosticSummary = "Bridge diagnostics failed: ${e.localizedMessage ?: e.javaClass.simpleName}",
+        )
+      }
     val bridge = resolveBridge(request.bridge, diagnostics)
 
     send(CommandOutputEvent.Started(bridge = bridge, jobId = jobId))
@@ -281,12 +300,19 @@ class AndroidCommandRunner(
       }
 
     try {
+      // Termux owns its own foreground notification, so a plain start is enough and avoids the
+      // startForegroundService contract (which crashes when the target does not post a
+      // notification within a few seconds).
       if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-        appContext.startForegroundService(intent)
+        try {
+          appContext.startService(intent)
+        } catch (_: IllegalStateException) {
+          appContext.startForegroundService(intent)
+        }
       } else {
         appContext.startService(intent)
       }
-    } catch (e: Exception) {
+    } catch (e: Throwable) {
       TermuxResultRegistry.cancel(jobId)
       emitEvent(
         CommandOutputEvent.Failed(
@@ -313,8 +339,16 @@ class AndroidCommandRunner(
         return
       }
 
-    result.stdout.lines().filter { it.isNotEmpty() }.forEach { emitEvent(CommandOutputEvent.Stdout(it)) }
-    result.stderr.lines().filter { it.isNotEmpty() }.forEach { emitEvent(CommandOutputEvent.Stderr(it)) }
+    result.stdout
+      .lines()
+      .filter { it.isNotEmpty() }
+      .take(MAX_OUTPUT_LINES)
+      .forEach { emitEvent(CommandOutputEvent.Stdout(it)) }
+    result.stderr
+      .lines()
+      .filter { it.isNotEmpty() }
+      .take(MAX_OUTPUT_LINES)
+      .forEach { emitEvent(CommandOutputEvent.Stderr(it)) }
     if (!result.errorMessage.isNullOrBlank()) {
       emitEvent(CommandOutputEvent.Stderr(result.errorMessage))
     }
@@ -422,6 +456,21 @@ class AndroidCommandRunner(
     emitEvent: suspend (CommandOutputEvent) -> Unit,
   ) {
     activeProcesses[jobId] = process
+    // Chatty scripts used to push hundreds of thousands of lines into Compose, which ends in an
+    // OutOfMemoryError and an instant process kill. The streams stay drained, output is capped.
+    val emitted = AtomicInteger(0)
+    suspend fun emitCapped(event: CommandOutputEvent) {
+      val count = emitted.incrementAndGet()
+      when {
+        count <= MAX_OUTPUT_LINES -> emitEvent(event)
+        count == MAX_OUTPUT_LINES + 1 ->
+          emitEvent(
+            CommandOutputEvent.Stderr(
+              "… output truncated after $MAX_OUTPUT_LINES lines. Redirect to a file if you need the full log."
+            )
+          )
+      }
+    }
     try {
       val exitCode =
         withTimeout(timeoutMs) {
@@ -431,7 +480,7 @@ class AndroidCommandRunner(
                 BufferedReader(InputStreamReader(process.inputStream)).use { reader ->
                   while (true) {
                     val line = reader.readLine() ?: break
-                    emitEvent(CommandOutputEvent.Stdout(line))
+                    emitCapped(CommandOutputEvent.Stdout(line))
                   }
                 }
               }
@@ -440,7 +489,7 @@ class AndroidCommandRunner(
                 BufferedReader(InputStreamReader(process.errorStream)).use { reader ->
                   while (true) {
                     val line = reader.readLine() ?: break
-                    emitEvent(CommandOutputEvent.Stderr(line))
+                    emitCapped(CommandOutputEvent.Stderr(line))
                   }
                 }
               }
@@ -463,6 +512,10 @@ class AndroidCommandRunner(
         )
       )
     }
+  }
+
+  private companion object {
+    const val MAX_OUTPUT_LINES = 4_000
   }
 
   private fun probeRootAvailable(): Boolean {

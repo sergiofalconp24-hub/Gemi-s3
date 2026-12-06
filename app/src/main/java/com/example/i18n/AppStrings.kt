@@ -59,6 +59,9 @@ data class UiStrings(
   val cancelLabel: String,
   val deleteLabel: String,
   val closeLabel: String,
+  val crashTitle: String,
+  val crashCopyAction: String,
+  val crashDismissAction: String,
 ) {
   fun timeGreeting(hourOfDay: Int = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)): String =
     when (hourOfDay) {
@@ -129,6 +132,9 @@ object AppI18n {
       cancelLabel = "Cancel",
       deleteLabel = "Delete",
       closeLabel = "Close",
+      crashTitle = "The app closed unexpectedly",
+      crashCopyAction = "Copy report",
+      crashDismissAction = "Dismiss",
     )
 
   val spanish =
@@ -191,6 +197,9 @@ object AppI18n {
       cancelLabel = "Cancelar",
       deleteLabel = "Eliminar",
       closeLabel = "Cerrar",
+      crashTitle = "La app se cerró inesperadamente",
+      crashCopyAction = "Copiar informe",
+      crashDismissAction = "Descartar",
     )
 
   fun forCode(code: String): UiStrings = if (code == "es") spanish else english

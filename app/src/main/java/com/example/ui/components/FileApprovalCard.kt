@@ -73,6 +73,7 @@ fun FileApprovalCard(
       FileActionType.DELETE -> Icons.Outlined.DeleteOutline
       FileActionType.EXPORT_PDF -> Icons.Outlined.PictureAsPdf
       FileActionType.RUN_COMMAND -> Icons.Outlined.Terminal
+      FileActionType.GITHUB -> Icons.Outlined.Public
     }
   val actionLabel =
     when (proposal.actionType) {
@@ -81,11 +82,13 @@ fun FileApprovalCard(
       FileActionType.DELETE -> "DELETE"
       FileActionType.EXPORT_PDF -> "PDF"
       FileActionType.RUN_COMMAND -> "RUN"
+      FileActionType.GITHUB -> (proposal.githubOp ?: "github").uppercase()
     }
   val accent =
     when (proposal.actionType) {
       FileActionType.DELETE -> StatusRed
       FileActionType.RUN_COMMAND -> StatusAmber
+      FileActionType.GITHUB -> colors.brandBlue
       else -> colors.brandBlue
     }
 
@@ -117,7 +120,18 @@ fun FileApprovalCard(
           )
           Spacer(Modifier.width(8.dp))
           Text(
-            text = proposal.commandToRun ?: proposal.relativePath,
+            text =
+              if (proposal.actionType == FileActionType.GITHUB) {
+                buildString {
+                  append(proposal.relativePath)
+                  proposal.githubPath?.takeIf { it.isNotBlank() && it != proposal.relativePath }?.let {
+                    append(" • ")
+                    append(it)
+                  }
+                }
+              } else {
+                proposal.commandToRun ?: proposal.relativePath
+              },
             color = colors.textPrimary,
             fontSize = 13.sp,
             fontWeight = FontWeight.Medium,
@@ -173,11 +187,21 @@ fun FileApprovalCard(
 
       if (!proposal.resultMessage.isNullOrBlank()) {
         Spacer(Modifier.height(6.dp))
-        Text(
-          text = proposal.resultMessage,
-          color = if (proposal.status == ApprovalStatus.FAILED) StatusRed else colors.mutedPlaceholder,
-          fontSize = 12.sp,
-        )
+        Box(
+          modifier =
+            Modifier.fillMaxWidth()
+              .heightIn(max = 220.dp)
+              .verticalScroll(rememberScrollState())
+        ) {
+          Text(
+            text = proposal.resultMessage.orEmpty(),
+            color = if (proposal.status == ApprovalStatus.FAILED) StatusRed else colors.mutedPlaceholder,
+            fontSize = 12.sp,
+            fontFamily =
+              if (proposal.actionType == FileActionType.GITHUB) FontFamily.Monospace
+              else FontFamily.Default,
+          )
+        }
       }
 
       if (proposal.status == ApprovalStatus.PENDING) {

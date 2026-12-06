@@ -39,7 +39,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -55,7 +57,10 @@ import androidx.compose.material.icons.outlined.GraphicEq
 import androidx.compose.material.icons.outlined.Hub
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.Public
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DrawerValue
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -83,9 +88,12 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
@@ -99,12 +107,15 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.auth.GemiWhaleEmblem
 import com.example.auth.signOutSecurely
+import com.example.diagnostics.CrashReporter
 import com.example.i18n.AppI18n
 import com.example.i18n.UiStrings
 import com.example.permissions.PermissionInspector
 import com.example.ui.components.CommandOutputLogCard
 import com.example.ui.components.FileApprovalCard
+import com.example.ui.components.MarkdownText
 import com.example.ui.components.TerminalConsoleDialog
+import com.example.ui.components.ThinkingPanel
 import com.example.ui.components.WebPreviewDialog
 import com.example.ui.components.WorkspaceFilesDialog
 import com.example.ui.drawer.GemiDrawerContent
@@ -146,6 +157,7 @@ fun ChatScreen(viewModel: ChatViewModel) {
   val runningJobId by viewModel.runningJobId.collectAsStateWithLifecycle()
   val activeTerminalSession by viewModel.activeTerminalSession.collectAsStateWithLifecycle()
   val errorBanner by viewModel.errorBanner.collectAsStateWithLifecycle()
+  val thinkingTrace by viewModel.thinkingTrace.collectAsStateWithLifecycle()
 
   val lifecycleOwner = LocalLifecycleOwner.current
   androidx.compose.runtime.DisposableEffect(lifecycleOwner) {
@@ -263,6 +275,7 @@ fun ChatScreen(viewModel: ChatViewModel) {
         onToggleGlassEffect = { viewModel.setGlassEffectEnabled(it) },
         onSelectAiModel = { viewModel.selectAiModel(it) },
         onSelectLanguage = { viewModel.setLanguage(it) },
+        onSaveGitHub = { token, repo -> viewModel.saveGitHubSettings(token, repo) },
         onRequestNotifications = {
           if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             genericPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
@@ -412,6 +425,15 @@ fun ChatScreen(viewModel: ChatViewModel) {
             verticalArrangement = Arrangement.spacedBy(12.dp),
             modifier = Modifier.fillMaxSize(),
           ) {
+            if (isGenerating && thinkEnabled) {
+              item(key = "thinking_panel") {
+                ThinkingPanel(
+                  trace = thinkingTrace,
+                  isSpanish = strings.languageCode == "es",
+                  modifier = Modifier.padding(horizontal = 4.dp),
+                )
+              }
+            }
             items(messages, key = { it.id }) { msg ->
               val isUser = msg.role == "user"
               Column(
@@ -433,7 +455,7 @@ fun ChatScreen(viewModel: ChatViewModel) {
                       )
                       Spacer(Modifier.height(4.dp))
                     }
-                    Text(
+                    MarkdownText(
                       text =
                         if (msg.displayText.isBlank() && msg.isStreaming) "..."
                         else msg.displayText,
@@ -743,6 +765,49 @@ fun ChatScreen(viewModel: ChatViewModel) {
       strings = strings,
       onCancel = { viewModel.cancelActiveTerminal() },
       onDismiss = { viewModel.closeTerminal() },
+    )
+  }
+
+  // If the previous run crashed, explain it instead of silently disappearing again.
+  var crashReport by remember { mutableStateOf(CrashReporter.lastCrash(context)) }
+  val clipboard = LocalClipboardManager.current
+  crashReport?.let { report ->
+    AlertDialog(
+      onDismissRequest = {
+        CrashReporter.clear(context)
+        crashReport = null
+      },
+      title = { Text(strings.crashTitle) },
+      text = {
+        Column(
+          modifier =
+            Modifier.heightIn(max = 320.dp)
+              .fillMaxWidth()
+              .verticalScroll(rememberScrollState())
+        ) {
+          Text(
+            text = report,
+            fontSize = 11.sp,
+            fontFamily = FontFamily.Monospace,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+          )
+        }
+      },
+      confirmButton = {
+        TextButton(onClick = { clipboard.setText(AnnotatedString(report)) }) {
+          Text(strings.crashCopyAction)
+        }
+      },
+      dismissButton = {
+        TextButton(
+          onClick = {
+            CrashReporter.clear(context)
+            crashReport = null
+          }
+        ) {
+          Text(strings.crashDismissAction)
+        }
+      },
     )
   }
 }

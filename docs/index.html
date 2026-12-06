@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Gemi s3 — Estudio Android con IA en tu bolsillo</title>
+<meta name="description" content="Gemi s3 convierte tu Android en un estudio de desarrollo con IA: ejecuta scripts reales, crea apps, revisa tu repositorio de GitHub y publica APKs firmados. Código abierto y sin telemetría." />
+<meta name="theme-color" content="#070A11" />
+<meta property="og:title" content="Gemi s3 — Estudio Android con IA" />
+<meta property="og:description" content="Ejecuta scripts reales, genera apps, conecta GitHub y publica APKs desde tu teléfono. Código abierto, MIT." />
+<meta property="og:image" content="media/social-preview.png" />
+<meta property="og:type" content="website" />
+<link rel="icon" href="media/social-preview.png" />
+<style>
+  :root{
+    --bg:#05070C; --bg-2:#0A101C; --ink:#F2F5FA; --muted:#9AA6BA;
+    --line:rgba(255,255,255,.10); --line-strong:rgba(255,255,255,.20);
+    --blue:#4B7BEC; --blue-soft:#8AB4F8; --green:#2ECC71;
+    --radius:20px; --max:1080px;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0;background:var(--bg);color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Inter,Helvetica,Arial,sans-serif;
+    line-height:1.6;-webkit-font-smoothing:antialiased;overflow-x:hidden;
+  }
+  body::before{
+    content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
+    background:
+      radial-gradient(60% 45% at 12% 4%, rgba(75,123,236,.30), transparent 70%),
+      radial-gradient(55% 45% at 92% 88%, rgba(18,78,92,.34), transparent 70%),
+      linear-gradient(180deg,#05070C 0%,#0A101C 55%,#05070C 100%);
+  }
+  .wrap{max-width:var(--max);margin:0 auto;padding:0 22px}
+  header{position:sticky;top:0;z-index:20;backdrop-filter:blur(14px);background:rgba(5,7,12,.72);border-bottom:1px solid var(--line)}
+  nav{display:flex;align-items:center;justify-content:space-between;gap:16px;height:66px}
+  .brand{display:flex;align-items:center;gap:10px;font-weight:700;letter-spacing:.2px;color:var(--ink);text-decoration:none}
+  .brand svg{width:26px;height:26px;color:var(--blue-soft)}
+  .nav-links{display:flex;gap:22px;align-items:center}
+  .nav-links a{color:var(--muted);text-decoration:none;font-size:14px}
+  .nav-links a:hover{color:var(--ink)}
+  @media(max-width:760px){.nav-links{display:none}}
+  .btn{
+    display:inline-flex;align-items:center;gap:9px;padding:12px 20px;border-radius:999px;
+    text-decoration:none;font-weight:600;font-size:15px;border:1px solid transparent;transition:transform .18s ease, box-shadow .18s ease, background .18s ease;
+  }
+  .btn-primary{background:linear-gradient(135deg,#4B7BEC,#2F5BD8);color:#fff;box-shadow:0 12px 30px rgba(75,123,236,.35)}
+  .btn-primary:hover{transform:translateY(-2px);box-shadow:0 18px 40px rgba(75,123,236,.45)}
+  .btn-ghost{background:rgba(255,255,255,.06);border-color:var(--line-strong);color:var(--ink)}
+  .btn-ghost:hover{background:rgba(255,255,255,.12)}
+  .hero{padding:76px 0 46px;display:grid;grid-template-columns:1.05fr .95fr;gap:46px;align-items:center}
+  @media(max-width:900px){.hero{grid-template-columns:1fr;padding-top:46px;gap:34px}}
+  .eyebrow{display:inline-flex;align-items:center;gap:8px;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--blue-soft);background:rgba(75,123,236,.12);border:1px solid rgba(75,123,236,.3);padding:6px 12px;border-radius:999px}
+  h1{font-size:clamp(34px,5.4vw,58px);line-height:1.06;letter-spacing:-.02em;margin:18px 0 14px}
+  h1 span{background:linear-gradient(120deg,#8AB4F8,#4B7BEC 55%,#2ECC71);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .lede{color:var(--muted);font-size:clamp(15px,1.7vw,18px);max-width:56ch;margin:0 0 26px}
+  .cta{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+  .meta{margin-top:16px;color:var(--muted);font-size:12.5px;display:flex;gap:14px;flex-wrap:wrap}
+  .stats{display:flex;gap:26px;margin-top:34px;flex-wrap:wrap}
+  .stat b{display:block;font-size:22px;letter-spacing:-.01em}
+  .stat span{color:var(--muted);font-size:12.5px}
+  /* phone */
+  .phone{
+    width:min(330px,86vw);aspect-ratio:9/18.6;margin:0 auto;border-radius:36px;padding:10px;
+    background:linear-gradient(160deg,rgba(255,255,255,.20),rgba(255,255,255,.04));
+    border:1px solid var(--line-strong);box-shadow:0 40px 90px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.25);
+    position:relative;
+  }
+  .screen{position:relative;height:100%;border-radius:28px;overflow:hidden;background:linear-gradient(180deg,#080C14,#0B1220 60%,#070A11);display:flex;flex-direction:column}
+  .screen::after{content:"";position:absolute;inset:0;background:radial-gradient(70% 40% at 10% 0%,rgba(75,123,236,.28),transparent 70%);pointer-events:none}
+  .appbar{display:flex;align-items:center;gap:8px;padding:16px 14px 8px;font-size:12px;color:#B9C6DA}
+  .appbar svg{width:16px;height:16px;color:var(--blue-soft)}
+  .bubble{margin:8px 12px;padding:10px 12px;border-radius:14px;font-size:11.5px;line-height:1.45;background:rgba(255,255,255,.055);border:1px solid rgba(255,255,255,.09);color:#DCE4F2}
+  .bubble.me{margin-left:58px;background:rgba(75,123,236,.18);border-color:rgba(75,123,236,.35)}
+  .card{margin:10px 12px;padding:11px;border-radius:14px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.16);font-size:10.5px;color:#C9D6EA;box-shadow:inset 0 1px 0 rgba(255,255,255,.25)}
+  .card b{color:#fff;font-size:11px}
+  .pill{display:inline-block;padding:2px 7px;border-radius:999px;font-size:9px;font-weight:700;letter-spacing:.06em;background:rgba(46,204,113,.16);color:var(--green);border:1px solid rgba(46,204,113,.4)}
+  .code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:10px;color:#9FE3B6}
+  .composer{margin:auto 12px 14px;padding:10px 12px;border-radius:999px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18);color:#8E9CB2;font-size:11px;display:flex;justify-content:space-between}
+  /* sections */
+  section{padding:64px 0}
+  .section-head{max-width:62ch;margin-bottom:32px}
+  h2{font-size:clamp(24px,3.2vw,34px);letter-spacing:-.015em;margin:0 0 10px}
+  .section-head p{color:var(--muted);margin:0}
+  .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+  @media(max-width:900px){.grid{grid-template-columns:repeat(2,1fr)}}
+  @media(max-width:620px){.grid{grid-template-columns:1fr}}
+  .card-lg{
+    padding:22px;border-radius:var(--radius);border:1px solid var(--line);
+    background:linear-gradient(160deg,rgba(255,255,255,.075),rgba(255,255,255,.025));
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.16), 0 20px 50px rgba(0,0,0,.28);
+    transition:transform .2s ease, border-color .2s ease;
+  }
+  .card-lg:hover{transform:translateY(-3px);border-color:var(--line-strong)}
+  .card-lg .ico{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;background:rgba(75,123,236,.16);border:1px solid rgba(75,123,236,.32);color:var(--blue-soft);margin-bottom:14px}
+  .card-lg h3{margin:0 0 6px;font-size:16px}
+  .card-lg p{margin:0;color:var(--muted);font-size:14px}
+  .steps{counter-reset:s;display:grid;gap:14px}
+  .step{display:flex;gap:16px;padding:18px 20px;border-radius:16px;border:1px solid var(--line);background:rgba(255,255,255,.04)}
+  .step .num{flex:0 0 30px;height:30px;border-radius:50%;display:grid;place-items:center;font-size:13px;font-weight:700;background:rgba(75,123,236,.18);border:1px solid rgba(75,123,236,.4);color:var(--blue-soft)}
+  .step h4{margin:0 0 4px;font-size:15px}
+  .step p{margin:0;color:var(--muted);font-size:13.5px}
+  code.inline{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.9em;background:rgba(255,255,255,.09);border:1px solid var(--line);padding:2px 6px;border-radius:6px}
+  .split{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+  @media(max-width:820px){.split{grid-template-columns:1fr}}
+  .final{
+    text-align:center;padding:56px 24px;border-radius:26px;margin:20px 0 0;
+    background:linear-gradient(150deg,rgba(75,123,236,.24),rgba(18,78,92,.18));
+    border:1px solid rgba(75,123,236,.34);box-shadow:inset 0 1px 0 rgba(255,255,255,.22);
+  }
+  .final h2{margin-bottom:10px}
+  .final p{color:#C9D6EA;margin:0 auto 22px;max-width:52ch}
+  footer{border-top:1px solid var(--line);padding:26px 0 40px;color:var(--muted);font-size:13px}
+  footer .row{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;align-items:center}
+  footer a{color:var(--muted);text-decoration:none}
+  footer a:hover{color:var(--ink)}
+  .reveal{opacity:0;transform:translateY(14px);transition:opacity .7s ease, transform .7s ease}
+  .reveal.in{opacity:1;transform:none}
+  @media(prefers-reduced-motion:reduce){.reveal{opacity:1;transform:none;transition:none} .btn{transition:none}}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <nav>
+      <a class="brand" href="#top">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 15c3.5 0 4.5-6 8-6s4.5 6 8 6"/><path d="M6 19c2 0 2.5-2 4-2s2 2 4 2"/></svg>
+        Gemi s3
+      </a>
+      <div class="nav-links">
+        <a href="#funciones">Funciones</a>
+        <a href="#instalar">Instalar</a>
+        <a href="#seguridad">Seguridad</a>
+        <a href="https://github.com/sergiofalconp24-hub/Gemi-s3">GitHub</a>
+      </div>
+      <a class="btn btn-primary" href="https://github.com/sergiofalconp24-hub/Gemi-s3/releases/latest">Descargar APK</a>
+    </nav>
+  </div>
+</header>
+
+<main id="top">
+  <div class="wrap">
+    <section class="hero">
+      <div>
+        <span class="eyebrow">Código abierto · MIT · Android 7+</span>
+        <h1>Tu estudio de desarrollo con IA, <span>dentro del teléfono</span></h1>
+        <p class="lede">Gemi s3 no solo conversa: escribe archivos, ejecuta scripts reales con Termux, Shizuku o root, revisa tu repositorio de GitHub y te entrega un APK firmado. Todo con tarjetas de aprobación antes de tocar nada.</p>
+        <div class="cta">
+          <a class="btn btn-primary" href="https://github.com/sergiofalconp24-hub/Gemi-s3/releases/latest">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 12 5 5 5-5"/><path d="M5 21h14"/></svg>
+            Descargar gratis
+          </a>
+          <a class="btn btn-ghost" href="https://github.com/sergiofalconp24-hub/Gemi-s3">Ver el código</a>
+        </div>
+        <div class="meta">
+          <span>✓ Sin anuncios</span><span>✓ Sin telemetría</span><span>✓ Firma propia verificable</span>
+        </div>
+        <div class="stats">
+          <div class="stat"><b>3</b><span>puentes de ejecución</span></div>
+          <div class="stat"><b>12</b><span>toolchains detectados</span></div>
+          <div class="stat"><b>0</b><span>acciones sin aprobar</span></div>
+        </div>
+      </div>
+
+      <div class="phone" aria-hidden="true">
+        <div class="screen">
+          <div class="appbar">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 15c3.5 0 4.5-6 8-6s4.5 6 8 6"/></svg>
+            <span>Gemi s3</span>
+            <span class="pill" style="margin-left:auto">TERMUX</span>
+          </div>
+          <div class="bubble me">Crea un script que renombre las fotos por fecha y ejecútalo.</div>
+          <div class="bubble">Listo. Voy a crear <b>sort_photos.py</b> y ejecutarlo con Python 3.</div>
+          <div class="card">
+            <b>CREATE</b> · sort_photos.py
+            <div class="code" style="margin-top:6px">import os, shutil…</div>
+          </div>
+          <div class="card">
+            <b>RUN</b> · python3 sort_photos.py
+            <div style="margin-top:6px;color:#9FE3B6">moved 42 files</div>
+            <div style="margin-top:4px"><span class="pill">EXIT 0</span></div>
+          </div>
+          <div class="composer"><span>Escribe o dicta…</span><span>●</span></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="funciones" class="reveal">
+      <div class="section-head">
+        <h2>Lo que puedes hacer hoy</h2>
+        <p>Un asistente que ejecuta, no que solo sugiere.</p>
+      </div>
+      <div class="grid">
+        <div class="card-lg">
+          <div class="ico">⌘</div>
+          <h3>Ejecución real</h3>
+          <p>Termux vía RUN_COMMAND, Shizuku o root. Python, Node, Rust, Go, Kotlin, C++, C#. Si ningún puente responde, el sandbox interno sigue funcionando.</p>
+        </div>
+        <div class="card-lg">
+          <div class="ico">✓</div>
+          <h3>Aprobación obligatoria</h3>
+          <p>Cada creación, edición, borrado, PDF o comando aparece como tarjeta revisable. Nada se ejecuta a escondidas.</p>
+        </div>
+        <div class="card-lg">
+          <div class="ico">◈</div>
+          <h3>GitHub integrado</h3>
+          <p>Leer archivos, explorar el árbol, buscar código, abrir y comentar issues y subir cambios con tu propio token, aprobando cada paso.</p>
+        </div>
+        <div class="card-lg">
+          <div class="ico">✦</div>
+          <h3>Modo pensar visible</h3>
+          <p>El panel de razonamiento muestra el resumen de pensamiento del modelo mientras responde, para que sepas por dónde va.</p>
+        </div>
+        <div class="card-lg">
+          <div class="ico">▤</div>
+          <h3>Markdown de verdad</h3>
+          <p>Títulos, listas, tablas, bloques de código y enlaces limpios. Se acabaron los asteriscos y los caracteres raros.</p>
+        </div>
+        <div class="card-lg">
+          <div class="ico">◍</div>
+          <h3>Vidrio líquido</h3>
+          <p>Interfaz con reflejos vivos, tema claro y oscuro, Markdown, voz y adjuntos. Ligera incluso en gama media.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="instalar" class="reveal">
+      <div class="section-head">
+        <h2>Instalar en 3 pasos</h2>
+        <p>Descarga el APK firmado desde la última release. Los permisos son opcionales: la app funciona sin ellos.</p>
+      </div>
+      <div class="split">
+        <div class="steps">
+          <div class="step"><div class="num">1</div><div><h4>Descarga el APK</h4><p>Desde <a href="https://github.com/sergiofalconp24-hub/Gemi-s3/releases/latest">GitHub Releases</a>. En Android, acepta "instalar apps desconocidas" para tu navegador o gestor de archivos.</p></div></div>
+          <div class="step"><div class="num">2</div><div><h4>Inicia sesión</h4><p>Con tu cuenta de Google para sincronizar proyectos e historial en Firestore.</p></div></div>
+          <div class="step"><div class="num">3</div><div><h4>Activa un puente</h4><p>Instala Termux y concede <code class="inline">RUN_COMMAND</code>, o arranca Shizuku por depuración inalámbrica. Sin puente, usa el sandbox interno.</p></div></div>
+        </div>
+        <div class="card-lg" style="align-self:start">
+          <h3>Requisitos</h3>
+          <p style="margin-bottom:12px">Android 7.0 o superior. 30&nbsp;MB libres. Firebase configurado con tu propio proyecto si compilas desde el código.</p>
+          <h3 style="margin-top:18px">Verifica la firma</h3>
+          <p>El APK se firma con clave propia. Puedes comprobar el SHA-256 publicado en cada release con:</p>
+          <p style="margin-top:10px"><code class="inline">sha256sum Gemi-s3-*.apk</code></p>
+        </div>
+      </div>
+    </section>
+
+    <section id="seguridad" class="reveal">
+      <div class="section-head">
+        <h2>Seguridad sin adornos</h2>
+        <p>Diseñado para que tus claves no acaben en un repositorio público.</p>
+      </div>
+      <div class="grid">
+        <div class="card-lg"><h3>Sin secretos en el árbol</h3><p>gitignore para keystores y JSON de servicio, gitleaks en CI y escaneo de secretos activado en GitHub.</p></div>
+        <div class="card-lg"><h3>Tokens locales</h3><p>El token de GitHub se guarda en el dispositivo y solo se usa para las llamadas que apruebas.</p></div>
+        <div class="card-lg"><h3>Rutas confinadas</h3><p>El workspace valida cada ruta para que nada escriba fuera del directorio del proyecto.</p></div>
+      </div>
+    </section>
+
+    <div class="final reveal">
+      <h2>Deja de pedir permiso para programar</h2>
+      <p>Instala Gemi s3 y ten un entorno de desarrollo con IA en el bolsillo. Gratis, abierto y sin cuentas de terceros.</p>
+      <a class="btn btn-primary" href="https://github.com/sergiofalconp24-hub/Gemi-s3/releases/latest">Descargar Gemi s3</a>
+    </div>
+  </div>
+</main>
+
+<footer>
+  <div class="wrap row">
+    <span>© 2026 Gemi s3 · Sergio Falcón · Licencia MIT</span>
+    <span>
+      <a href="https://github.com/sergiofalconp24-hub/Gemi-s3">Repositorio</a> ·
+      <a href="https://github.com/sergiofalconp24-hub/Gemi-s3/blob/main/SECURITY.md">Seguridad</a> ·
+      <a href="https://github.com/sergiofalconp24-hub/Gemi-s3/blob/main/CHANGELOG.md">Cambios</a>
+    </span>
+  </div>
+</footer>
+
+<script>
+  const items = document.querySelectorAll('.reveal');
+  if ('IntersectionObserver' in window) {
+    const io = new IntersectionObserver((entries) => {
+      entries.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } });
+    }, { threshold: 0.12 });
+    items.forEach(el => io.observe(el));
+  } else {
+    items.forEach(el => el.classList.add('in'));
+  }
+</script>
+</body>
+</html>

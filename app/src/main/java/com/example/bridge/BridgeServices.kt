@@ -82,11 +82,39 @@ class BuildForegroundService : Service() {
 
     ensureChannel()
     val label = intent?.getStringExtra(EXTRA_LABEL) ?: "Running workspace task..."
-    val notification = buildNotification(label)
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-      startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
-    } else {
-      startForeground(NOTIFICATION_ID, notification)
+
+    val notification =
+      try {
+        buildNotification(label)
+      } catch (_: Throwable) {
+        null
+      }
+    if (notification == null) {
+      stopSelf(startId)
+      return START_NOT_STICKY
+    }
+
+    // startForeground can throw on OEM ROMs (dataSync rejected, notification blocked, background
+    // start restrictions). Never let that kill the process: the work itself can still run.
+    val started =
+      try {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+          startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+        } else {
+          startForeground(NOTIFICATION_ID, notification)
+        }
+        true
+      } catch (_: Throwable) {
+        try {
+          startForeground(NOTIFICATION_ID, notification)
+          true
+        } catch (_: Throwable) {
+          false
+        }
+      }
+
+    if (!started) {
+      stopSelf(startId)
     }
     return START_NOT_STICKY
   }

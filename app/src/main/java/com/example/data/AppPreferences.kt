@@ -17,6 +17,8 @@ data class UserPreferences(
   val externalWorkspaceTreeUri: String? = null,
   val glassEffectEnabled: Boolean = true,
   val selectedAiModel: String = "gemini-4-hydrogen",
+  val githubToken: String? = null,
+  val githubDefaultRepo: String? = null,
 )
 
 class AppPreferencesRepository(context: Context) {
@@ -29,6 +31,8 @@ class AppPreferencesRepository(context: Context) {
     val EXTERNAL_TREE_URI = stringPreferencesKey("external_tree_uri")
     val GLASS_EFFECT = booleanPreferencesKey("glass_effect_enabled")
     val SELECTED_AI_MODEL = stringPreferencesKey("selected_ai_model")
+    val GITHUB_TOKEN = stringPreferencesKey("github_token")
+    val GITHUB_DEFAULT_REPO = stringPreferencesKey("github_default_repo")
   }
 
   val preferences: Flow<UserPreferences> =
@@ -40,6 +44,8 @@ class AppPreferencesRepository(context: Context) {
         externalWorkspaceTreeUri = prefs[Keys.EXTERNAL_TREE_URI],
         glassEffectEnabled = prefs[Keys.GLASS_EFFECT] ?: true,
         selectedAiModel = prefs[Keys.SELECTED_AI_MODEL] ?: "gemini-4-hydrogen",
+        githubToken = prefs[Keys.GITHUB_TOKEN],
+        githubDefaultRepo = prefs[Keys.GITHUB_DEFAULT_REPO],
       )
     }
 
@@ -62,6 +68,21 @@ class AppPreferencesRepository(context: Context) {
 
   suspend fun setSelectedAiModel(model: String) {
     dataStore.edit { it[Keys.SELECTED_AI_MODEL] = model }
+  }
+
+  suspend fun setGitHubToken(token: String?) {
+    dataStore.edit { prefs ->
+      val clean = token?.trim().orEmpty()
+      if (clean.isEmpty()) prefs.remove(Keys.GITHUB_TOKEN) else prefs[Keys.GITHUB_TOKEN] = clean
+    }
+  }
+
+  suspend fun setGitHubDefaultRepo(repo: String?) {
+    dataStore.edit { prefs ->
+      val clean = repo?.trim().orEmpty()
+      if (clean.isEmpty()) prefs.remove(Keys.GITHUB_DEFAULT_REPO)
+      else prefs[Keys.GITHUB_DEFAULT_REPO] = clean
+    }
   }
 
   suspend fun setExternalWorkspaceTreeUri(uri: String?) {

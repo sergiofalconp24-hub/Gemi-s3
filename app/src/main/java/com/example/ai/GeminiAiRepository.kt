@@ -49,6 +49,9 @@ private val TRANSIENT_PHRASES =
 sealed interface AiStreamEvent {
   data class Delta(val accumulatedText: String) : AiStreamEvent
 
+  /** Live reasoning summary streamed by the model when think mode is on. */
+  data class Thought(val accumulated: String) : AiStreamEvent
+
   data class Done(val finalText: String, val usedFallback: Boolean) : AiStreamEvent
 
   data class Error(val message: String, val isQuotaExhausted: Boolean = false) : AiStreamEvent
@@ -62,6 +65,9 @@ class GeminiAiRepository {
     bridge: ExecutionBridge,
     workspaceFiles: List<String>,
     searchEnabled: Boolean,
+    thinkEnabled: Boolean = false,
+    githubRepo: String? = null,
+    githubReady: Boolean = false,
   ): Content {
     val langRule =
       if (languageCode == "es") "Always respond in Spanish unless the user writes in another language."
@@ -74,6 +80,30 @@ class GeminiAiRepository {
       }
     val filesSummary =
       if (workspaceFiles.isEmpty()) "(empty workspace)" else workspaceFiles.take(40).joinToString(", ")
+    val githubRule =
+      if (githubReady) {
+        """
+        GITHUB ACCESS IS CONNECTED with the user's own token for repo "${githubRepo ?: "owner/name"}".
+        You can inspect and modify that repository, but only through an approval card:
+        <gemi_action>{"action":"GITHUB","op":"read","repo":"owner/name","path":"app/build.gradle.kts"}</gemi_action>
+        <gemi_action>{"action":"GITHUB","op":"tree","repo":"owner/name","path":"app/src/main"}</gemi_action>
+        <gemi_action>{"action":"GITHUB","op":"search","repo":"owner/name","query":"runCommandInTerminal"}</gemi_action>
+        <gemi_action>{"action":"GITHUB","op":"issues","repo":"owner/name"}</gemi_action>
+        <gemi_action>{"action":"GITHUB","op":"issue","repo":"owner/name","title":"Bug: ...","content":"Detailed report"}</gemi_action>
+        <gemi_action>{"action":"GITHUB","op":"comment","repo":"owner/name","path":"12","content":"Thanks, fixed in 4.1.0"}</gemi_action>
+        <gemi_action>{"action":"GITHUB","op":"write","repo":"owner/name","path":"docs/notes.md","content":"# Notes\n..."}</gemi_action>
+        Read operations (read, tree, search, issues, repo) are safe and can be proposed freely when they help answer.
+        Write operations (write, issue, comment) always need the user to approve the card first.
+        """.trimIndent()
+      } else {
+        "GitHub is not connected yet: if the user asks for repository help, tell them to paste a personal access token in Settings > GitHub."
+      }
+    val thinkingRule =
+      if (thinkEnabled) {
+        "Think mode is ON: reason step by step before answering. The user sees your reasoning summary, so keep it short, factual and in the user's language."
+      } else {
+        "Think mode is OFF: answer directly without exposing internal reasoning."
+      }
 
     val text =
       """
@@ -82,6 +112,9 @@ class GeminiAiRepository {
       $searchRule
       Active project: "$projectName" (stack: ${stack.name}, bridge: ${bridge.name}).
       Current workspace files: $filesSummary.
+
+      $githubRule
+      $thinkingRule
 
       IMPORTANT FILE & COMMAND SAFETY PROTOCOL:
       You NEVER modify files silently. Whenever the user asks you to create, edit, or delete a file, generate a PDF/TXT/Web/Native app, or run a compiler/script command (python3, node, git, rustc/cargo, go, kotlinc, g++, dotnet), emit one or more structured <gemi_action> JSON blocks so the user sees an approval card first:
@@ -106,12 +139,17 @@ class GeminiAiRepository {
     modelName: String,
     thinkingLevel: ThinkingLevel,
     sysInstruction: Content,
+    includeThoughts: Boolean = false,
   ): GenerativeModel {
     return Firebase.ai.generativeModel(
       modelName = modelName,
       generationConfig =
         generationConfig {
-          thinkingConfig = thinkingConfig { this.thinkingLevel = thinkingLevel }
+          thinkingConfig =
+            thinkingConfig {
+              this.thinkingLevel = thinkingLevel
+              this.includeThoughts = includeThoughts
+            }
         },
       systemInstruction = sysInstruction,
     )
@@ -164,6 +202,8 @@ class GeminiAiRepository {
     searchEnabled: Boolean,
     quotaExhaustedFallbackMsg: String,
     modelId: String = PRIMARY_MODEL,
+    githubRepo: String? = null,
+    githubReady: Boolean = false,
   ): Flow<AiStreamEvent> = channelFlow {
     val sysInstruction =
       systemPromptContent(
@@ -173,6 +213,9 @@ class GeminiAiRepository {
         bridge = bridge,
         workspaceFiles = workspaceFiles,
         searchEnabled = searchEnabled,
+        thinkEnabled = thinkEnabled,
+        githubRepo = githubRepo,
+        githubReady = githubReady,
       )
 
     // Ensure lazy defaults are touched safely on inference
@@ -189,8 +232,10 @@ class GeminiAiRepository {
         "gemini-3.5-flash-lite" -> ThinkingLevel.MINIMAL
         else -> if (thinkEnabled) ThinkingLevel.MEDIUM else ThinkingLevel.LOW
       }
-    val primaryModel = buildModel(chosenModelId, primaryThinking, sysInstruction)
-    val fallbackModel = buildModel(FALLBACK_MODEL, ThinkingLevel.MINIMAL, sysInstruction)
+    val primaryModel =
+      buildModel(chosenModelId, primaryThinking, sysInstruction, includeThoughts = thinkEnabled)
+    val fallbackModel =
+      buildModel(FALLBACK_MODEL, ThinkingLevel.MINIMAL, sysInstruction, includeThoughts = thinkEnabled)
 
     val sdkHistory =
       history.takeLast(20).map { (role, msgText) ->
@@ -208,7 +253,15 @@ class GeminiAiRepository {
     suspend fun streamWithModel(model: GenerativeModel): String {
       val chat = model.startChat(history = sdkHistory)
       val acc = StringBuilder()
+      val thoughts = StringBuilder()
       chat.sendMessageStream(userTurnContent).collect { chunk ->
+        if (thinkEnabled) {
+          val thought = chunk.thoughtSummary
+          if (!thought.isNullOrBlank()) {
+            thoughts.append(thought)
+            send(AiStreamEvent.Thought(thoughts.toString()))
+          }
+        }
         val delta = chunk.text
         if (!delta.isNullOrEmpty()) {
           acc.append(delta)
