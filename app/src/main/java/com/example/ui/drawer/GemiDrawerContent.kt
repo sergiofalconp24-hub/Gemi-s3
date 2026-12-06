@@ -43,6 +43,7 @@ import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.LightMode
+import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Security
 import androidx.compose.material.icons.outlined.Terminal
@@ -74,6 +75,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -116,6 +118,7 @@ fun GemiDrawerContent(
   onToggleGlassEffect: (Boolean) -> Unit,
   onSelectAiModel: (String) -> Unit,
   onSelectLanguage: (String) -> Unit,
+  onSaveGitHub: (String, String) -> Unit,
   onRequestNotifications: () -> Unit,
   onRequestStorage: () -> Unit,
   onRequestAllFilesExternal: () -> Unit,
@@ -133,6 +136,7 @@ fun GemiDrawerContent(
   val context = LocalContext.current
   var showCreateProjectDialog by remember { mutableStateOf(false) }
   var showPermissionsDialog by remember { mutableStateOf(false) }
+  var showGitHubDialog by remember { mutableStateOf(false) }
 
   ModalDrawerSheet(
     drawerContainerColor = if (colors.isGlass) Color.Transparent else colors.drawerBackground,
@@ -536,6 +540,45 @@ fun GemiDrawerContent(
           }
         }
 
+        // GitHub
+        GlassCard {
+          Row(
+            modifier =
+              Modifier.fillMaxWidth()
+                .clip(RoundedCornerShape(10.dp))
+                .clickable { showGitHubDialog = true }
+                .padding(vertical = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+          ) {
+            Icon(Icons.Outlined.Public, contentDescription = null, tint = colors.brandBlue, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(10.dp))
+            Column(modifier = Modifier.weight(1f)) {
+              Text("GitHub", color = colors.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+              Text(
+                text =
+                  when {
+                    !prefs.githubToken.isNullOrBlank() && !prefs.githubDefaultRepo.isNullOrBlank() ->
+                      prefs.githubDefaultRepo.orEmpty()
+                    !prefs.githubToken.isNullOrBlank() ->
+                      if (strings.languageCode == "es") "Token guardado • sin repositorio por defecto" else "Token saved • no default repo"
+                    else ->
+                      if (strings.languageCode == "es") "Conecta un token para trabajar con repositorios" else "Connect a token to work with repositories"
+                  },
+                color = colors.mutedPlaceholder,
+                fontSize = 10.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+              )
+            }
+            Icon(
+              Icons.AutoMirrored.Outlined.NavigateNext,
+              contentDescription = null,
+              tint = colors.iconTint,
+              modifier = Modifier.size(16.dp),
+            )
+          }
+        }
+
         Text(
           text = "Gemi s3 • Created by Sergio Falcón and Google IA Studio",
           color = colors.mutedPlaceholder,
@@ -555,6 +598,19 @@ fun GemiDrawerContent(
         showCreateProjectDialog = false
         onCreateProject(name, stack, bridge, folderUri)
       },
+    )
+  }
+
+  if (showGitHubDialog) {
+    GitHubSettingsDialog(
+      strings = strings,
+      initialToken = prefs.githubToken.orEmpty(),
+      initialRepo = prefs.githubDefaultRepo.orEmpty(),
+      onSave = { token, repo ->
+        showGitHubDialog = false
+        onSaveGitHub(token, repo)
+      },
+      onDismiss = { showGitHubDialog = false },
     )
   }
 
@@ -903,4 +959,60 @@ private fun initialsOf(value: String): String {
   val parts = value.trim().split(" ", "@", ".", "_").filter { it.isNotBlank() }
   val letters = parts.take(2).mapNotNull { part -> part.firstOrNull()?.uppercaseChar() }
   return if (letters.isEmpty()) "G" else letters.joinToString("")
+}
+
+@Composable
+private fun GitHubSettingsDialog(
+  strings: UiStrings,
+  initialToken: String,
+  initialRepo: String,
+  onSave: (String, String) -> Unit,
+  onDismiss: () -> Unit,
+) {
+  val spanish = strings.languageCode == "es"
+  var token by remember { mutableStateOf(initialToken) }
+  var repo by remember { mutableStateOf(initialRepo) }
+
+  AlertDialog(
+    onDismissRequest = onDismiss,
+    title = { Text(if (spanish) "GitHub" else "GitHub") },
+    text = {
+      Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(
+          text =
+            if (spanish) {
+              "Pega un token personal (fine-grained o classic) con permisos de lectura y, si quieres que la IA escriba, Contents e Issues. Se guarda solo en este dispositivo."
+            } else {
+              "Paste a personal access token (fine-grained or classic) with read access, plus Contents and Issues if you want the assistant to write. It stays on this device."
+            },
+          fontSize = 11.sp,
+          color = LocalGemiColors.current.mutedPlaceholder,
+        )
+        OutlinedTextField(
+          value = token,
+          onValueChange = { token = it },
+          label = { Text(if (spanish) "Token" else "Token") },
+          singleLine = true,
+          visualTransformation = PasswordVisualTransformation(),
+          modifier = Modifier.fillMaxWidth(),
+        )
+        OutlinedTextField(
+          value = repo,
+          onValueChange = { repo = it },
+          label = { Text(if (spanish) "Repositorio por defecto" else "Default repository") },
+          placeholder = { Text("usuario/repositorio") },
+          singleLine = true,
+          modifier = Modifier.fillMaxWidth(),
+        )
+      }
+    },
+    confirmButton = {
+      TextButton(onClick = { onSave(token.trim(), repo.trim()) }) {
+        Text(if (spanish) "Guardar" else "Save")
+      }
+    },
+    dismissButton = {
+      TextButton(onClick = onDismiss) { Text(strings.cancelLabel) }
+    },
+  )
 }

@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.ai.AiStreamEvent
+import com.example.bridge.GitHubClient
 import com.example.ai.GeminiAiRepository
 import com.example.ai.ProposalParser
 import com.example.contracts.BridgeDiagnostics
@@ -36,6 +37,7 @@ import com.google.firebase.firestore.FirebaseFirestoreException
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -47,6 +49,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class ChatViewModel(
   private val currentUserId: String,
@@ -90,6 +93,9 @@ class ChatViewModel(
   private val _streamingMessage = MutableStateFlow<ChatUiMessage?>(null)
   private val _proposalOverrides = MutableStateFlow<Map<String, FileProposal>>(emptyMap())
   private val _commandLogsByMsg = MutableStateFlow<Map<String, List<String>>>(emptyMap())
+
+  private val _thinkingTrace = MutableStateFlow("")
+  val thinkingTrace: StateFlow<String> = _thinkingTrace.asStateFlow()
 
   private val _isGenerating = MutableStateFlow(false)
   val isGenerating: StateFlow<Boolean> = _isGenerating.asStateFlow()
@@ -473,6 +479,7 @@ class ChatViewModel(
           val historyPairs =
             persistedMessages.value.map { it.role to it.text }
 
+          _thinkingTrace.value = ""
           val streamingId = "stream_${UUID.randomUUID().toString().take(8)}"
           _streamingMessage.value =
             ChatUiMessage(
@@ -502,9 +509,14 @@ class ChatViewModel(
               searchEnabled = search,
               quotaExhaustedFallbackMsg = strings.quotaExhaustedMsg,
               modelId = preferences.value.selectedAiModel,
+              githubRepo = preferences.value.githubDefaultRepo,
+              githubReady = !preferences.value.githubToken.isNullOrBlank(),
             )
             .collect { event ->
               when (event) {
+                is AiStreamEvent.Thought -> {
+                  _thinkingTrace.value = event.accumulated
+                }
                 is AiStreamEvent.Delta -> {
                   val parsed = ProposalParser.parse(event.accumulatedText, proj.id)
                   _streamingMessage.value =
@@ -613,6 +625,46 @@ class ChatViewModel(
               )
             )
           }
+          FileActionType.GITHUB -> {
+            val prefs = preferences.value
+            val repo =
+              proposal.relativePath.ifBlank { prefs.githubDefaultRepo.orEmpty() }
+            if (prefs.githubToken.isNullOrBlank()) {
+              updateProposalState(
+                proposal.copy(
+                  status = ApprovalStatus.FAILED,
+                  resultMessage =
+                    "No GitHub token configured. Add a personal access token in Settings > GitHub.",
+                )
+              )
+              return@launch
+            }
+            updateProposalState(proposal.copy(status = ApprovalStatus.APPROVED, resultMessage = "Contacting GitHub…"))
+            val result =
+              withContext(Dispatchers.IO) {
+                GitHubClient(prefs.githubToken).execute(
+                  op = proposal.githubOp ?: "repo",
+                  repo = repo,
+                  path = proposal.githubPath,
+                  query = proposal.githubQuery,
+                  title = proposal.githubTitle,
+                  body = proposal.proposedContent,
+                )
+              }
+            updateProposalState(
+              proposal.copy(
+                status = if (result.ok) ApprovalStatus.APPROVED else ApprovalStatus.FAILED,
+                resultMessage =
+                  buildString {
+                    append(result.summary)
+                    if (result.detail.isNotBlank()) {
+                      append("\n\n")
+                      append(result.detail)
+                    }
+                  },
+              )
+            )
+          }
           FileActionType.RUN_COMMAND -> {
             val cmd = proposal.commandToRun ?: return@launch
             updateProposalState(proposal.copy(status = ApprovalStatus.APPROVED))
@@ -643,6 +695,13 @@ class ChatViewModel(
 
   private fun updateProposalState(updated: FileProposal) {
     _proposalOverrides.value = _proposalOverrides.value + (updated.proposalId to updated)
+  }
+
+  fun saveGitHubSettings(token: String, repo: String) {
+    viewModelScope.launch {
+      prefsRepo.setGitHubToken(token)
+      prefsRepo.setGitHubDefaultRepo(repo)
+    }
   }
 
   fun closeTerminal() {

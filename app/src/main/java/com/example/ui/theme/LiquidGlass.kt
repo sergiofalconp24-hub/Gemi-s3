@@ -164,8 +164,8 @@ fun LiquidBackdrop(modifier: Modifier = Modifier, dark: Boolean = true) {
       label = "liquid-backdrop-drift",
     )
 
-  val top = if (dark) Color(0xFF070A11) else Color(0xFFEFF3FA)
-  val bottom = if (dark) Color(0xFF05070C) else Color(0xFFE7ECF6)
+  val top = if (dark) Color(0xFF070A11) else Color(0xFFE2E8F2)
+  val bottom = if (dark) Color(0xFF05070C) else Color(0xFFD6DFEC)
   val blobA = if (dark) Color(0xFF2A3D8F) else Color(0xFFB9C9F0)
   val blobB = if (dark) Color(0xFF124E5C) else Color(0xFFC6E6EA)
 

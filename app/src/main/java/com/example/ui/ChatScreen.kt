@@ -115,6 +115,7 @@ import com.example.ui.components.CommandOutputLogCard
 import com.example.ui.components.FileApprovalCard
 import com.example.ui.components.MarkdownText
 import com.example.ui.components.TerminalConsoleDialog
+import com.example.ui.components.ThinkingPanel
 import com.example.ui.components.WebPreviewDialog
 import com.example.ui.components.WorkspaceFilesDialog
 import com.example.ui.drawer.GemiDrawerContent
@@ -156,6 +157,7 @@ fun ChatScreen(viewModel: ChatViewModel) {
   val runningJobId by viewModel.runningJobId.collectAsStateWithLifecycle()
   val activeTerminalSession by viewModel.activeTerminalSession.collectAsStateWithLifecycle()
   val errorBanner by viewModel.errorBanner.collectAsStateWithLifecycle()
+  val thinkingTrace by viewModel.thinkingTrace.collectAsStateWithLifecycle()
 
   val lifecycleOwner = LocalLifecycleOwner.current
   androidx.compose.runtime.DisposableEffect(lifecycleOwner) {
@@ -273,6 +275,7 @@ fun ChatScreen(viewModel: ChatViewModel) {
         onToggleGlassEffect = { viewModel.setGlassEffectEnabled(it) },
         onSelectAiModel = { viewModel.selectAiModel(it) },
         onSelectLanguage = { viewModel.setLanguage(it) },
+        onSaveGitHub = { token, repo -> viewModel.saveGitHubSettings(token, repo) },
         onRequestNotifications = {
           if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             genericPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
@@ -422,6 +425,15 @@ fun ChatScreen(viewModel: ChatViewModel) {
             verticalArrangement = Arrangement.spacedBy(12.dp),
             modifier = Modifier.fillMaxSize(),
           ) {
+            if (isGenerating && thinkEnabled) {
+              item(key = "thinking_panel") {
+                ThinkingPanel(
+                  trace = thinkingTrace,
+                  isSpanish = strings.languageCode == "es",
+                  modifier = Modifier.padding(horizontal = 4.dp),
+                )
+              }
+            }
             items(messages, key = { it.id }) { msg ->
               val isUser = msg.role == "user"
               Column(

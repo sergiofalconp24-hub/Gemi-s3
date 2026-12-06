@@ -29,9 +29,16 @@ object ProposalParser {
           "DELETE" -> FileActionType.DELETE
           "EXPORT_PDF" -> FileActionType.EXPORT_PDF
           "RUN_COMMAND", "RUN" -> FileActionType.RUN_COMMAND
+          "GITHUB", "GH", "GITHUB_API" -> FileActionType.GITHUB
           else -> FileActionType.CREATE
         }
-      val relativePath = (fields["path"] ?: "output.txt").trim().ifBlank { "output.txt" }
+      val githubOp = fields["op"]
+      val relativePath =
+        if (actionType == FileActionType.GITHUB) {
+          (fields["repo"] ?: fields["path"] ?: "").trim()
+        } else {
+          (fields["path"] ?: "output.txt").trim().ifBlank { "output.txt" }
+        }
       val content = fields["content"]
       val command = fields["command"]
       proposals.add(
@@ -42,6 +49,10 @@ object ProposalParser {
           relativePath = relativePath,
           proposedContent = content,
           commandToRun = command,
+          githubOp = githubOp,
+          githubPath = fields["path"],
+          githubQuery = fields["query"],
+          githubTitle = fields["title"],
         )
       )
     }
@@ -58,7 +69,7 @@ object ProposalParser {
       val obj = JSONObject(jsonBody)
       if (obj.length() > 0 || jsonBody.contains("\"action\"")) {
         val map = mutableMapOf<String, String>()
-        for (key in listOf("action", "path", "content", "command")) {
+        for (key in listOf("action", "path", "content", "command", "op", "repo", "query", "title", "body")) {
           if (obj.has(key) && !obj.isNull(key)) {
             map[key] = obj.optString(key)
           }

@@ -20,10 +20,16 @@ Todas las versiones notables de Gemi s3. El formato sigue
   caracteres de escape de LaTeX y HTML que llegaban como texto raro.
 - Registro de fallos (`CrashReporter`): si la app se cierra, el siguiente arranque muestra el
   informe y permite copiarlo.
+- Conexión con GitHub desde la app: el asistente propone tarjetas de aprobación para leer
+  archivos, listar árboles, buscar código, ver y crear issues, comentar y escribir archivos con
+  el token del usuario (`op`: read, tree, search, issues, issue, comment, write, repo).
+- Modo pensar visible: panel "Razonando…" que transmite el resumen de razonamiento del modelo
+  mientras responde.
 - Efecto de vidrio líquido real (`liquidGlass`): reflejo especular, contraluz frío, banda
   cáustica en movimiento y borde luminoso. Se aplica al panel de ajustes y a sus tarjetas.
 
 ### Cambiado
+- Paleta clara más profunda y con más contraste para que el texto se lea bien.
 - Panel de ajustes reorganizado en tarjetas compactas (cuenta, proyectos, historial,
   apariencia, modelo, entorno) para que no se vea saturado.
 
