@@ -4,6 +4,14 @@ Todas las versiones notables de Gemi s3. El formato sigue
 [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y el versionado
 [SemVer](https://semver.org/lang/es/).
 
+## [4.0.1] - 2026-12-06
+
+### Añadido
+- El workflow publica dos APK por release: uno firmado en modo release y otro de debug.
+
+### Corregido
+- El build fallaba en cualquier clon sin `google-services.json` (ver 4.0).
+
 ## [Unreleased]
 
 ### Añadido

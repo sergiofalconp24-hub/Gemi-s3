@@ -111,26 +111,31 @@ jobs:
       - name: Unit tests
         run: ./gradlew testDebugUnitTest --no-daemon --stacktrace
 
-      - name: Build APK
+      - name: Build APKs
         id: build
         run: |
           set -euo pipefail
+          DEBUG_APK="app/build/outputs/apk/debug/app-debug.apk"
+          RELEASE_APK="app/build/outputs/apk/release/app-release.apk"
+
           if [ "${{ steps.signing.outputs.signed }}" = "true" ]; then
-            ./gradlew assembleRelease --no-daemon --stacktrace
-            SOURCE="app/build/outputs/apk/release/app-release.apk"
-            FLAVOR="release"
+            ./gradlew assembleRelease assembleDebug --no-daemon --stacktrace
+            echo "flavor=release" >> "$GITHUB_OUTPUT"
           else
             ./gradlew assembleDebug --no-daemon --stacktrace
-            SOURCE="app/build/outputs/apk/debug/app-debug.apk"
-            FLAVOR="debug"
+            echo "flavor=debug" >> "$GITHUB_OUTPUT"
           fi
-          if [ ! -f "$SOURCE" ]; then
-            echo "::error::APK not found at $SOURCE"
+
+          if [ ! -f "$DEBUG_APK" ]; then
+            echo "::error::Debug APK not found at $DEBUG_APK"
             find app/build/outputs/apk -type f || true
             exit 1
           fi
-          echo "source=$SOURCE" >> "$GITHUB_OUTPUT"
-          echo "flavor=$FLAVOR" >> "$GITHUB_OUTPUT"
+          if [ "${{ steps.signing.outputs.signed }}" = "true" ] && [ ! -f "$RELEASE_APK" ]; then
+            echo "::error::Release APK not found at $RELEASE_APK"
+            find app/build/outputs/apk -type f || true
+            exit 1
+          fi
 
       - name: Prepare release assets
         id: assets
@@ -138,13 +143,18 @@ jobs:
           set -euo pipefail
           mkdir -p release-assets
           VERSION="${{ steps.version.outputs.version_name }}"
-          TAG="${{ steps.version.outputs.tag }}"
           FLAVOR="${{ steps.build.outputs.flavor }}"
-          APK="release-assets/Gemi-s3-${VERSION}-${FLAVOR}.apk"
-          cp "${{ steps.build.outputs.source }}" "$APK"
+
+          cp app/build/outputs/apk/debug/app-debug.apk \
+             "release-assets/Gemi-s3-${VERSION}-debug.apk"
+
+          if [ "$FLAVOR" = "release" ]; then
+            cp app/build/outputs/apk/release/app-release.apk \
+               "release-assets/Gemi-s3-${VERSION}-release.apk"
+          fi
+
           (cd release-assets && sha256sum ./*.apk > SHA256SUMS.txt)
           ls -lh release-assets
-          echo "apk=$APK" >> "$GITHUB_OUTPUT"
 
       - name: Upload workflow artifact
         uses: actions/upload-artifact@v4
@@ -168,8 +178,13 @@ jobs:
           body: |
             Gemi s3 ${{ steps.version.outputs.version_name }} (versionCode ${{ steps.version.outputs.version_code }})
 
-            APK compiled from ${{ github.sha }}. Signed as: ${{ steps.build.outputs.flavor }}.
-            Verify the download against SHA256SUMS.txt.
+            Two builds attached:
+
+            - `*-release.apk`: release-signed, use this one. Install it, or update over it later.
+            - `*-debug.apk`: debug-signed, for testing and logcat work. Cannot be installed over
+              the release build; uninstall first.
+
+            Compiled from ${{ github.sha }}. Verify the download against SHA256SUMS.txt.
 
             Installation: download the APK, open it on your device and allow installation
             from your browser or file manager if prompted.
