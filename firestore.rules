@@ -1,0 +1,193 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidStack(stack) {
+      return stack in ['GENERAL', 'ANDROID_KOTLIN', 'WEB', 'PYTHON', 'NODE', 'RUST', 'GO', 'CPP', 'CSHARP'];
+    }
+
+    function isValidBridge(bridge) {
+      return bridge in ['AUTO', 'INTERNAL_SANDBOX', 'TERMUX', 'SHIZUKU', 'ROOT'];
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.userId == userId &&
+             data.displayName is string && data.displayName.size() <= 80 &&
+             (!('email' in data) || (data.email is string && data.email.size() <= 120)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidProject(data, userId) {
+      return data.userId == userId &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+             data.stack is string && isValidStack(data.stack) &&
+             data.preferredBridge is string && isValidBridge(data.preferredBridge) &&
+             data.workspaceDirName is string && data.workspaceDirName.size() >= 1 && data.workspaceDirName.size() <= 80 &&
+             data.workspaceDirName.matches('^[a-zA-Z0-9_\\-]+$') &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidProjectFile(data, userId, projectId) {
+      return data.userId == userId &&
+             data.projectId == projectId &&
+             data.relativePath is string && data.relativePath.size() >= 1 && data.relativePath.size() <= 240 &&
+             data.mimeType is string && data.mimeType.size() >= 1 && data.mimeType.size() <= 100 &&
+             data.sizeBytes is int && data.sizeBytes >= 0 && data.sizeBytes <= 104857600 &&
+             data.previewSnippet is string && data.previewSnippet.size() <= 2000 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidSession(data, userId, projectId) {
+      return data.userId == userId &&
+             data.projectId == projectId &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidMessage(data, userId, projectId, sessionId) {
+      return data.userId == userId &&
+             data.projectId == projectId &&
+             data.sessionId == sessionId &&
+             data.role in ['user', 'model'] &&
+             data.text is string && data.text.size() <= 20000 &&
+             data.thinkEnabled is bool &&
+             data.searchEnabled is bool &&
+             (!('attachmentSummary' in data) || (data.attachmentSummary is string && data.attachmentSummary.size() <= 500)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'email', 'createdAt', 'updatedAt']) &&
+                       isValidUserProfile(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidUserProfile(incoming(), userId) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      match /projects/{projectId} {
+        allow get: if isOwner(userId) && isValidId(projectId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(projectId) &&
+                         incoming().keys().hasAll(['userId', 'name', 'stack', 'preferredBridge', 'workspaceDirName', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'name', 'stack', 'preferredBridge', 'workspaceDirName', 'createdAt', 'updatedAt']) &&
+                         isValidProject(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(projectId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().workspaceDirName == existing().workspaceDirName &&
+                         isValidProject(incoming(), userId) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['name', 'stack', 'preferredBridge', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(projectId);
+
+        match /files/{fileId} {
+          allow get: if isOwner(userId) && isValidId(projectId) && isValidId(fileId);
+          allow list: if isOwner(userId);
+
+          allow create: if isOwner(userId) &&
+                           isValidId(projectId) &&
+                           isValidId(fileId) &&
+                           incoming().keys().hasAll(['userId', 'projectId', 'relativePath', 'mimeType', 'sizeBytes', 'previewSnippet', 'createdAt', 'updatedAt']) &&
+                           incoming().keys().hasOnly(['userId', 'projectId', 'relativePath', 'mimeType', 'sizeBytes', 'previewSnippet', 'createdAt', 'updatedAt']) &&
+                           isValidProjectFile(incoming(), userId, projectId) &&
+                           exists(/databases/$(database)/documents/users/$(userId)/projects/$(projectId));
+
+          allow update: if isOwner(userId) &&
+                           isValidId(projectId) &&
+                           isValidId(fileId) &&
+                           incoming().userId == existing().userId &&
+                           incoming().projectId == existing().projectId &&
+                           incoming().createdAt == existing().createdAt &&
+                           isValidProjectFile(incoming(), userId, projectId) &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['relativePath', 'mimeType', 'sizeBytes', 'previewSnippet', 'updatedAt']);
+
+          allow delete: if isOwner(userId) && isValidId(projectId) && isValidId(fileId);
+        }
+
+        match /sessions/{sessionId} {
+          allow get: if isOwner(userId) && isValidId(projectId) && isValidId(sessionId);
+          allow list: if isOwner(userId);
+
+          allow create: if isOwner(userId) &&
+                           isValidId(projectId) &&
+                           isValidId(sessionId) &&
+                           incoming().keys().hasAll(['userId', 'projectId', 'title', 'createdAt', 'updatedAt']) &&
+                           incoming().keys().hasOnly(['userId', 'projectId', 'title', 'createdAt', 'updatedAt']) &&
+                           isValidSession(incoming(), userId, projectId) &&
+                           exists(/databases/$(database)/documents/users/$(userId)/projects/$(projectId));
+
+          allow update: if isOwner(userId) &&
+                           isValidId(projectId) &&
+                           isValidId(sessionId) &&
+                           incoming().userId == existing().userId &&
+                           incoming().projectId == existing().projectId &&
+                           incoming().createdAt == existing().createdAt &&
+                           isValidSession(incoming(), userId, projectId) &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['title', 'updatedAt']);
+
+          allow delete: if isOwner(userId) && isValidId(projectId) && isValidId(sessionId);
+
+          match /messages/{messageId} {
+            allow get: if isOwner(userId) && isValidId(projectId) && isValidId(sessionId) && isValidId(messageId);
+            allow list: if isOwner(userId);
+
+            allow create: if isOwner(userId) &&
+                             isValidId(projectId) &&
+                             isValidId(sessionId) &&
+                             isValidId(messageId) &&
+                             incoming().keys().hasAll(['userId', 'projectId', 'sessionId', 'role', 'text', 'thinkEnabled', 'searchEnabled', 'createdAt']) &&
+                             incoming().keys().hasOnly(['userId', 'projectId', 'sessionId', 'role', 'text', 'thinkEnabled', 'searchEnabled', 'attachmentSummary', 'createdAt']) &&
+                             isValidMessage(incoming(), userId, projectId, sessionId) &&
+                             exists(/databases/$(database)/documents/users/$(userId)/projects/$(projectId)/sessions/$(sessionId));
+
+            allow update: if false;
+            allow delete: if isOwner(userId) && isValidId(projectId) && isValidId(sessionId) && isValidId(messageId);
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,109 @@
+package com.example
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import com.example.ai.GeminiAiRepository
+import com.example.ai.configureAppCheck
+import com.example.auth.AuthScreen
+import com.example.bridge.AndroidCommandRunner
+import com.example.data.AppPreferencesRepository
+import com.example.data.FirestoreProjectRepository
+import com.example.data.UserPreferences
+import com.example.i18n.AppI18n
+import com.example.permissions.PermissionInspector
+import com.example.ui.ChatScreen
+import com.example.ui.theme.GemiS3Theme
+import com.example.viewmodel.ChatViewModel
+import com.example.voice.VoiceController
+import com.example.workspace.WorkspaceManager
+import com.google.firebase.Firebase
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.FirebaseUser
+import com.google.firebase.auth.auth
+import com.google.firebase.firestore.FirebaseFirestore
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.callbackFlow
+
+class MainActivity : ComponentActivity() {
+  override fun onCreate(savedInstanceState: Bundle?) {
+    super.onCreate(savedInstanceState)
+
+    // Configure Firebase App Check with launch intent before any UI or ViewModels
+    configureAppCheck(this, intent)
+
+    enableEdgeToEdge()
+    setContent {
+      AppNavigation()
+    }
+  }
+}
+
+internal fun FirebaseAuth.authStateFlow(): Flow<FirebaseUser?> = callbackFlow {
+  val listener = FirebaseAuth.AuthStateListener { auth -> trySend(auth.currentUser) }
+  addAuthStateListener(listener)
+  awaitClose { removeAuthStateListener(listener) }
+}
+
+@Composable
+fun AppNavigation(auth: FirebaseAuth = Firebase.auth) {
+  val context = LocalContext.current
+  val prefsRepo = remember { AppPreferencesRepository(context) }
+  val prefs by prefsRepo.preferences.collectAsStateWithLifecycle(initialValue = UserPreferences())
+  val strings = remember(prefs.languageCode) { AppI18n.forCode(prefs.languageCode) }
+
+  val currentUser by
+    auth.authStateFlow().collectAsStateWithLifecycle(initialValue = auth.currentUser)
+  val user = currentUser
+
+  GemiS3Theme(darkTheme = prefs.darkMode) {
+    if (user == null) {
+      AuthScreen(
+        strings = strings,
+        onAuthSuccess = {},
+      )
+    } else {
+      val uid = user.uid
+      key(uid) {
+        val chatViewModel: ChatViewModel =
+          viewModel(
+            key = uid,
+            factory =
+              viewModelFactory {
+                initializer {
+                  val app = checkNotNull(this[APPLICATION_KEY])
+                  val dbId = app.getString(R.string.firestore_database_id)
+                  val db = FirebaseFirestore.getInstance(dbId)
+                  val workspaceMgr = WorkspaceManager(app)
+                  val runner = AndroidCommandRunner(app, workspaceMgr)
+                  val voiceCtrl = VoiceController(app)
+                  ChatViewModel(
+                    currentUserId = uid,
+                    projectRepo = FirestoreProjectRepository(db),
+                    aiRepo = GeminiAiRepository(),
+                    prefsRepo = AppPreferencesRepository(app),
+                    workspaceManager = workspaceMgr,
+                    commandRunner = runner,
+                    voiceController = voiceCtrl,
+                    inspectPermissionsFn = { diag -> PermissionInspector.inspect(app, diag) },
+                  )
+                }
+              },
+          )
+        ChatScreen(viewModel = chatViewModel)
+      }
+    }
+  }
+}

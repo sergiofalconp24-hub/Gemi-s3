@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <files-path name="workspaces" path="workspaces/" />
+    <files-path name="exports" path="exports/" />
+    <cache-path name="camera_reports" path="camera_reports/" />
+    <external-files-path name="external_workspaces" path="." />
+</paths>

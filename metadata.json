@@ -1,0 +1,6 @@
+{
+  "name": "Gemi s3",
+  "description": "Minimalist Gemini AI developer assistant with approval-gated file workspace, PDF/Web export, and Termux/Shizuku/Root execution bridges.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

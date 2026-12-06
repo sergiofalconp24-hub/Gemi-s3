@@ -1,0 +1,108 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated Gemi s3 user profile document.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner." },
+        "displayName": { "type": "string", "description": "Display name from Google Sign-In." },
+        "email": { "type": "string", "description": "Verified email address." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update." }
+      },
+      "required": ["userId", "displayName", "createdAt", "updatedAt"]
+    },
+    "ProjectEntity": {
+      "title": "ProjectEntity",
+      "description": "Isolated development workspace and language stack.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "name": { "type": "string", "description": "Project display name." },
+        "stack": {
+          "type": "string",
+          "enum": ["GENERAL", "ANDROID_KOTLIN", "WEB", "PYTHON", "NODE", "RUST", "GO", "CPP", "CSHARP"],
+          "description": "Primary technology stack."
+        },
+        "preferredBridge": {
+          "type": "string",
+          "enum": ["AUTO", "INTERNAL_SANDBOX", "TERMUX", "SHIZUKU", "ROOT"],
+          "description": "Preferred execution bridge."
+        },
+        "workspaceDirName": { "type": "string", "description": "Safe directory slug on device." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update." }
+      },
+      "required": ["userId", "name", "stack", "preferredBridge", "workspaceDirName", "createdAt", "updatedAt"]
+    },
+    "ProjectFileMeta": {
+      "title": "ProjectFileMeta",
+      "description": "Metadata for an approved file in an isolated project workspace.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "projectId": { "type": "string", "description": "Parent project ID." },
+        "relativePath": { "type": "string", "description": "Relative file path inside workspace." },
+        "mimeType": { "type": "string", "description": "MIME type of the file." },
+        "sizeBytes": { "type": "integer", "description": "File size in bytes." },
+        "previewSnippet": { "type": "string", "description": "Short text preview snippet." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update." }
+      },
+      "required": ["userId", "projectId", "relativePath", "mimeType", "sizeBytes", "previewSnippet", "createdAt", "updatedAt"]
+    },
+    "ChatSession": {
+      "title": "ChatSession",
+      "description": "Chat thread scoped to a project.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "projectId": { "type": "string", "description": "Parent project ID." },
+        "title": { "type": "string", "description": "Session title." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update." }
+      },
+      "required": ["userId", "projectId", "title", "createdAt", "updatedAt"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Single message turn within a chat session.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "projectId": { "type": "string", "description": "Parent project ID." },
+        "sessionId": { "type": "string", "description": "Parent session ID." },
+        "role": { "type": "string", "enum": ["user", "model"], "description": "Author role." },
+        "text": { "type": "string", "description": "Message text content." },
+        "thinkEnabled": { "type": "boolean", "description": "Whether Think mode was enabled." },
+        "searchEnabled": { "type": "boolean", "description": "Whether Search mode was enabled." },
+        "attachmentSummary": { "type": "string", "description": "Optional summary of image/file attachment." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." }
+      },
+      "required": ["userId", "projectId", "sessionId", "role", "text", "thinkEnabled", "searchEnabled", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Authenticated user's profile."
+    },
+    "/users/{userId}/projects/{projectId}": {
+      "schema": { "$ref": "#/entities/ProjectEntity" },
+      "description": "User's isolated projects."
+    },
+    "/users/{userId}/projects/{projectId}/files/{fileId}": {
+      "schema": { "$ref": "#/entities/ProjectFileMeta" },
+      "description": "Metadata for files created/edited in a project."
+    },
+    "/users/{userId}/projects/{projectId}/sessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/ChatSession" },
+      "description": "Chat sessions belonging to a project."
+    },
+    "/users/{userId}/projects/{projectId}/sessions/{sessionId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Conversation messages belonging to a session."
+    }
+  }
+}
