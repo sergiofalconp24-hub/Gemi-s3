@@ -12,6 +12,29 @@ Todas las versiones notables de Gemi s3. El formato sigue
 ### Corregido
 - El build fallaba en cualquier clon sin `google-services.json` (ver 4.0).
 
+## [4.1.0] - 2026-12-06
+
+### Añadido
+- Renderizador Markdown propio para las respuestas: negritas, cursivas, tachado, listas,
+  encabezados, citas, código en línea, bloques de código, tablas y enlaces. También limpia
+  caracteres de escape de LaTeX y HTML que llegaban como texto raro.
+- Registro de fallos (`CrashReporter`): si la app se cierra, el siguiente arranque muestra el
+  informe y permite copiarlo.
+- Efecto de vidrio líquido real (`liquidGlass`): reflejo especular, contraluz frío, banda
+  cáustica en movimiento y borde luminoso. Se aplica al panel de ajustes y a sus tarjetas.
+
+### Cambiado
+- Panel de ajustes reorganizado en tarjetas compactas (cuenta, proyectos, historial,
+  apariencia, modelo, entorno) para que no se vea saturado.
+
+### Corregido
+- La app se cerraba al ejecutar un script: el servicio en primer plano podía lanzar
+  `startForeground` sin protección, la invocación a Termux usaba el contrato de
+  `startForegroundService` sobre un servicio ajeno y la salida del script se acumulaba sin
+  límite hasta agotar la memoria. Ahora todo se captura, se limita la salida y los errores se
+  muestran en la consola.
+- La consola del terminal conserva como máximo 2.000 líneas y avisa cuando recorta.
+
 ## [Unreleased]
 
 ### Añadido

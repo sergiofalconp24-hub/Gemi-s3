@@ -655,9 +655,22 @@ class ChatViewModel(
     executionJob?.cancel()
     val current = _activeTerminalSession.value
     if (current != null) {
-      _activeTerminalSession.value = current.copy(isRunning = false, logs = current.logs + "[Cancelled by user]")
+      _activeTerminalSession.value = current.appendLog("[Cancelled by user]").copy(isRunning = false)
     }
     _runningJobId.value = null
+  }
+
+  private fun TerminalSessionState.appendLog(line: String): TerminalSessionState {
+    val next = logs + line
+    return copy(
+      logs =
+        if (next.size > MAX_TERMINAL_LOG_LINES) {
+          listOf("[… ${next.size - MAX_TERMINAL_LOG_LINES} earlier lines hidden]") +
+            next.takeLast(MAX_TERMINAL_LOG_LINES)
+        } else {
+          next
+        }
+    )
   }
 
   fun runCommandInTerminal(title: String, workingDir: String, command: String, bridge: ExecutionBridge) {
@@ -704,12 +717,13 @@ class ChatViewModel(
               }
             }
           }
-          _activeTerminalSession.value = session.copy(logs = session.logs + line)
+          _activeTerminalSession.value = session.appendLog(line)
         }
       } catch (e: Exception) {
         val session = _activeTerminalSession.value
         if (session != null) {
-          _activeTerminalSession.value = session.copy(isRunning = false, exitCode = -1, logs = session.logs + "[error: ${e.localizedMessage}]")
+          _activeTerminalSession.value =
+            session.appendLog("[error: ${e.localizedMessage}]").copy(isRunning = false, exitCode = -1)
         }
         _runningJobId.value = null
       }
@@ -801,6 +815,8 @@ class ChatViewModel(
     return Bitmap.createScaledBitmap(bitmap, (w * ratio).toInt(), (h * ratio).toInt(), true)
   }
 }
+
+private const val MAX_TERMINAL_LOG_LINES = 2_000
 
 data class PendingImageAttachment(
   val bitmap: Bitmap,

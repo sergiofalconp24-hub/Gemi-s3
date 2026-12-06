@@ -21,6 +21,7 @@ import com.example.bridge.AndroidCommandRunner
 import com.example.data.AppPreferencesRepository
 import com.example.data.FirestoreProjectRepository
 import com.example.data.UserPreferences
+import com.example.diagnostics.CrashReporter
 import com.example.i18n.AppI18n
 import com.example.permissions.PermissionInspector
 import com.example.ui.ChatScreen
@@ -40,6 +41,9 @@ import kotlinx.coroutines.flow.callbackFlow
 class MainActivity : ComponentActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
+
+    // Capture the last crash so the next launch can show what went wrong instead of dying silently.
+    CrashReporter.install(this)
 
     // Configure Firebase App Check with launch intent before any UI or ViewModels
     configureAppCheck(this, intent)
