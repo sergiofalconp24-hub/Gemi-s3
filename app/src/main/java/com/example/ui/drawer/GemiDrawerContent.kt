@@ -6,6 +6,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -40,6 +41,7 @@ import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.LightMode
@@ -70,6 +72,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.Color
@@ -269,25 +272,19 @@ fun GemiDrawerContent(
         }
 
         // Projects
-        GlassCard {
-          Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-          ) {
-            Text(
-              text = strings.drawerProjects,
-              color = colors.textPrimary,
-              fontSize = 13.sp,
-              fontWeight = FontWeight.SemiBold,
-            )
+        CollapsibleGlassCard(
+          title = strings.drawerProjects,
+          icon = Icons.Outlined.FolderOpen,
+          defaultExpanded = true,
+          trailing = {
             IconButton(
               onClick = { showCreateProjectDialog = true },
               modifier = Modifier.size(32.dp).testTag("drawer_new_project_btn"),
             ) {
               Icon(Icons.Outlined.Add, contentDescription = strings.drawerNewProject, tint = colors.brandBlue, modifier = Modifier.size(18.dp))
             }
-          }
+          },
+        ) {
 
           Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             projects.forEach { proj ->
@@ -337,14 +334,10 @@ fun GemiDrawerContent(
 
         // History
         if (sessions.isNotEmpty()) {
-          GlassCard {
-            Text(
-              text = strings.drawerHistory,
-              color = colors.textPrimary,
-              fontSize = 13.sp,
-              fontWeight = FontWeight.SemiBold,
-            )
-            Spacer(Modifier.height(4.dp))
+          CollapsibleGlassCard(
+            title = strings.drawerHistory,
+            icon = Icons.Outlined.ChatBubbleOutline,
+          ) {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
               sessions.take(5).forEach { sess ->
                 val selected = sess.id == activeSessionId
@@ -381,14 +374,10 @@ fun GemiDrawerContent(
         }
 
         // Appearance
-        GlassCard {
-          Text(
-            text = strings.drawerAppearance,
-            color = colors.textPrimary,
-            fontSize = 13.sp,
-            fontWeight = FontWeight.SemiBold,
-          )
-          Spacer(Modifier.height(6.dp))
+        CollapsibleGlassCard(
+          title = strings.drawerAppearance,
+          icon = if (prefs.darkMode) Icons.Outlined.DarkMode else Icons.Outlined.LightMode,
+        ) {
           SettingRow(
             icon = if (prefs.darkMode) Icons.Outlined.DarkMode else Icons.Outlined.LightMode,
             title = if (prefs.darkMode) strings.drawerDarkMode else strings.drawerLightMode,
@@ -420,47 +409,31 @@ fun GemiDrawerContent(
         }
 
         // AI provider (multi-model, one of them free and keyless)
-        GlassCard {
-          val spanish = strings.languageCode == "es"
-          val activeProvider = AiProvider.fromId(prefs.aiProviderId)
-          Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-          ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-              Icon(Icons.Outlined.Public, contentDescription = null, tint = colors.brandBlue, modifier = Modifier.size(16.dp))
-              Spacer(Modifier.width(8.dp))
+        val spanish = strings.languageCode == "es"
+        val activeProvider = AiProvider.fromId(prefs.aiProviderId)
+        CollapsibleGlassCard(
+          title = if (spanish) "Proveedor de IA" else "AI provider",
+          icon = Icons.Outlined.Public,
+          trailing = {
+            Surface(
+              shape = RoundedCornerShape(999.dp),
+              color = if (activeProvider.free) StatusGreen.copy(alpha = 0.16f) else colors.activeChipBg,
+            ) {
               Text(
-                text = if (spanish) "Proveedor de IA" else "AI provider",
-                color = colors.textPrimary,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.SemiBold,
+                text =
+                  if (activeProvider.free) {
+                    if (spanish) "SIN COSTE" else "NO COST"
+                  } else {
+                    if (spanish) "TU CLAVE" else "YOUR KEY"
+                  },
+                color = if (activeProvider.free) StatusGreen else colors.mutedPlaceholder,
+                fontSize = 9.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
               )
             }
-            if (activeProvider.free) {
-              Surface(shape = RoundedCornerShape(999.dp), color = StatusGreen.copy(alpha = 0.16f)) {
-                Text(
-                  text = if (spanish) "SIN COSTE" else "NO COST",
-                  color = StatusGreen,
-                  fontSize = 9.sp,
-                  fontWeight = FontWeight.Bold,
-                  modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                )
-              }
-            } else {
-              Surface(shape = RoundedCornerShape(999.dp), color = colors.activeChipBg) {
-                Text(
-                  text = if (spanish) "TU CLAVE" else "YOUR KEY",
-                  color = colors.mutedPlaceholder,
-                  fontSize = 9.sp,
-                  fontWeight = FontWeight.Bold,
-                  modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                )
-              }
-            }
-          }
-          Spacer(Modifier.height(2.dp))
+          },
+        ) {
           Text(
             text =
               (if (spanish) activeProvider.hint else activeProvider.hint),
@@ -524,17 +497,10 @@ fun GemiDrawerContent(
         }
 
         // AI model
-        GlassCard {
-          Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-          ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-              Icon(Icons.Outlined.AutoAwesome, contentDescription = null, tint = colors.brandBlue, modifier = Modifier.size(16.dp))
-              Spacer(Modifier.width(8.dp))
-              Text(strings.drawerAiModel, color = colors.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-            }
+        CollapsibleGlassCard(
+          title = strings.drawerAiModel,
+          icon = Icons.Outlined.AutoAwesome,
+          trailing = {
             Surface(shape = RoundedCornerShape(999.dp), color = StatusGreen.copy(alpha = 0.16f)) {
               Text(
                 text = "FREE",
@@ -544,8 +510,8 @@ fun GemiDrawerContent(
                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
               )
             }
-          }
-          Spacer(Modifier.height(4.dp))
+          },
+        ) {
 
           val freeModels =
             listOf(
@@ -587,14 +553,10 @@ fun GemiDrawerContent(
         }
 
         // Environment
-        GlassCard {
-          Text(
-            text = strings.drawerSandbox,
-            color = colors.textPrimary,
-            fontSize = 13.sp,
-            fontWeight = FontWeight.SemiBold,
-          )
-          Spacer(Modifier.height(6.dp))
+        CollapsibleGlassCard(
+          title = strings.drawerSandbox,
+          icon = Icons.Outlined.Terminal,
+        ) {
 
           val totalPerms = 9
           val grantedPerms =
@@ -1068,6 +1030,54 @@ private fun CreateProjectDialog(
 
 private const val REPO_URL = "https://github.com/sergiofalconp24-hub/Gemi-s3"
 private const val REPO_DISPLAY_URL = "github.com/sergiofalconp24-hub/Gemi-s3"
+
+/**
+ * Same glass card as [GlassCard], but the whole header is a toggle: the drawer stays short and each
+ * block opens only when the user needs it.
+ */
+@Composable
+private fun CollapsibleGlassCard(
+  title: String,
+  icon: ImageVector,
+  defaultExpanded: Boolean = false,
+  trailing: (@Composable () -> Unit)? = null,
+  content: @Composable ColumnScope.() -> Unit,
+) {
+  val colors = LocalGemiColors.current
+  var expanded by remember { mutableStateOf(defaultExpanded) }
+  GlassCard {
+    Row(
+      modifier =
+        Modifier.fillMaxWidth()
+          .clip(RoundedCornerShape(10.dp))
+          .clickable { expanded = !expanded }
+          .padding(vertical = 2.dp),
+      verticalAlignment = Alignment.CenterVertically,
+    ) {
+      Icon(icon, contentDescription = null, tint = colors.brandBlue, modifier = Modifier.size(16.dp))
+      Spacer(Modifier.width(8.dp))
+      Text(
+        text = title,
+        color = colors.textPrimary,
+        fontSize = 13.sp,
+        fontWeight = FontWeight.SemiBold,
+        modifier = Modifier.weight(1f),
+      )
+      trailing?.invoke()
+      Spacer(Modifier.width(4.dp))
+      Icon(
+        Icons.Outlined.ExpandMore,
+        contentDescription = null,
+        tint = colors.mutedPlaceholder,
+        modifier =
+          Modifier.size(18.dp).rotate(if (expanded) 180f else 0f),
+      )
+    }
+    AnimatedVisibility(visible = expanded) {
+      Column(modifier = Modifier.fillMaxWidth().padding(top = 4.dp), content = content)
+    }
+  }
+}
 
 @Composable
 private fun GlassCard(
