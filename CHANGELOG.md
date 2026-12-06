@@ -4,6 +4,15 @@ Todas las versiones notables de Gemi s3. El formato sigue
 [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y el versionado
 [SemVer](https://semver.org/lang/es/).
 
+## [5.0.2] - 2026-12-06
+
+### Cambiado
+- El panel lateral funciona como acordeón: cuenta, proyectos, historial, apariencia, proveedor de IA,
+  modelo, entorno y GitHub se despliegan con una pulsación. Solo proyectos arranca abierto, así el
+  panel deja de ser una lista larga y cada bloque aparece cuando hace falta.
+- El icono de cada sección gira al abrirse y se mantiene el botón de crear proyecto y las etiquetas
+  de estado en la cabecera.
+
 ## [5.0.1] - 2026-12-06
 
 ### Añadido
