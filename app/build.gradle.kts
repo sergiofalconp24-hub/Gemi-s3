@@ -16,8 +16,8 @@ android {
     applicationId = "com.aistudio.gemis3.wxkmzq"
     minSdk = 24
     targetSdk = 36
-    versionCode = 7
-    versionName = "5.0.0"
+    versionCode = 8
+    versionName = "5.0.1"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
