@@ -4,6 +4,26 @@ Todas las versiones notables de Gemi s3. El formato sigue
 [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y el versionado
 [SemVer](https://semver.org/lang/es/).
 
+## [5.0.0] - 2026-12-06
+
+### Añadido
+- Selector de proveedor de IA con ocho backends: Gemini (Firebase), un endpoint gratuito que
+  funciona sin cuenta ni API key, OpenAI, DeepSeek, Grok (xAI), Perplexity con fuentes web,
+  OpenRouter y un Ollama local.
+- Cliente propio del dialecto OpenAI `chat/completions` con streaming SSE, lectura del razonamiento
+  (`reasoning_content` / `reasoning`) y anexado de citas de Perplexity al final de la respuesta.
+- Instrucción de sistema única (`GemiPrompts`) compartida por todos los proveedores, para que las
+  reglas de seguridad, el formato `<gemi_action>` y el modo pensar sean idénticos en cualquiera.
+- Las API keys se cifran con AES-256-GCM y una clave del Android Keystore: nunca se guardan en claro.
+
+### Seguridad
+- Los informes de fallo se redactan antes de escribirse: claves `sk-`, `pplx-`, `xai-`, `AIza`,
+  tokens `ghp_`/`github_pat_`, cabeceras `Bearer` y pares `token=...` quedan como `[redacted]`.
+
+### Cambiado
+- Los ajustes de IA muestran el proveedor activo, su modelo y un botón para configurar clave,
+  modelo y URL base sin salir del panel.
+
 ## [4.0.1] - 2026-12-06
 
 ### Añadido

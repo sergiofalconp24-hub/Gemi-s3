@@ -3,9 +3,11 @@ package com.example.viewmodel
 import android.graphics.Bitmap
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.ai.AiProvider
 import com.example.ai.AiStreamEvent
 import com.example.bridge.GitHubClient
 import com.example.ai.GeminiAiRepository
+import com.example.ai.OpenAiCompatibleRepository
 import com.example.ai.ProposalParser
 import com.example.contracts.BridgeDiagnostics
 import com.example.contracts.CommandOutputEvent
@@ -61,6 +63,9 @@ class ChatViewModel(
   private val voiceController: VoiceController,
   private val inspectPermissionsFn: (BridgeDiagnostics?) -> PermissionStatusSnapshot,
 ) : ViewModel() {
+
+  /** Used for every non-Firebase provider (free keyless, OpenAI, DeepSeek, Grok, Perplexity, Ollama). */
+  private val openAiRepo = OpenAiCompatibleRepository()
 
   val preferences: StateFlow<UserPreferences> =
     prefsRepo.preferences.stateIn(
@@ -495,23 +500,50 @@ class ChatViewModel(
           val strings = AppI18n.forCode(lang)
           val filesList = workspaceManager.listFiles(proj.workspaceDirName).map { it.relativePath }
 
-          aiRepo
-            .streamChatTurn(
-              history = historyPairs,
-              userPrompt = effectivePrompt,
-              attachedBitmap = attachment?.bitmap,
-              languageCode = lang,
-              projectName = proj.name,
-              stack = ProjectStack.fromRaw(proj.stack),
-              bridge = ExecutionBridge.fromRaw(proj.preferredBridge),
-              workspaceFiles = filesList,
-              thinkEnabled = think,
-              searchEnabled = search,
-              quotaExhaustedFallbackMsg = strings.quotaExhaustedMsg,
-              modelId = preferences.value.selectedAiModel,
-              githubRepo = preferences.value.githubDefaultRepo,
-              githubReady = !preferences.value.githubToken.isNullOrBlank(),
-            )
+          val prefsNow = preferences.value
+          val provider = AiProvider.fromId(prefsNow.aiProviderId)
+          // Gemini runs on Firebase; every other backend speaks the OpenAI chat-completions dialect.
+          val turnStream =
+            if (provider.usesFirebase) {
+              aiRepo.streamChatTurn(
+                history = historyPairs,
+                userPrompt = effectivePrompt,
+                attachedBitmap = attachment?.bitmap,
+                languageCode = lang,
+                projectName = proj.name,
+                stack = ProjectStack.fromRaw(proj.stack),
+                bridge = ExecutionBridge.fromRaw(proj.preferredBridge),
+                workspaceFiles = filesList,
+                thinkEnabled = think,
+                searchEnabled = search,
+                quotaExhaustedFallbackMsg = strings.quotaExhaustedMsg,
+                modelId = prefsNow.selectedAiModel,
+                githubRepo = prefsNow.githubDefaultRepo,
+                githubReady = !prefsNow.githubToken.isNullOrBlank(),
+              )
+            } else {
+              openAiRepo.streamChatTurn(
+                history = historyPairs,
+                userPrompt = effectivePrompt,
+                attachedBitmap = attachment?.bitmap,
+                languageCode = lang,
+                projectName = proj.name,
+                stack = ProjectStack.fromRaw(proj.stack),
+                bridge = ExecutionBridge.fromRaw(proj.preferredBridge),
+                workspaceFiles = filesList,
+                thinkEnabled = think,
+                searchEnabled = search,
+                quotaExhaustedFallbackMsg = strings.quotaExhaustedMsg,
+                modelId = prefsNow.aiModelOverride ?: provider.defaultModel,
+                provider = provider,
+                apiKey = prefsNow.aiApiKey,
+                baseUrlOverride = prefsNow.aiBaseUrlOverride,
+                githubRepo = prefsNow.githubDefaultRepo,
+                githubReady = !prefsNow.githubToken.isNullOrBlank(),
+              )
+            }
+
+          turnStream
             .collect { event ->
               when (event) {
                 is AiStreamEvent.Thought -> {
@@ -695,6 +727,12 @@ class ChatViewModel(
 
   private fun updateProposalState(updated: FileProposal) {
     _proposalOverrides.value = _proposalOverrides.value + (updated.proposalId to updated)
+  }
+
+  fun saveAiProvider(provider: AiProvider, model: String, apiKey: String, baseUrl: String) {
+    viewModelScope.launch {
+      prefsRepo.setAiProvider(provider.id, model, apiKey, baseUrl)
+    }
   }
 
   fun saveGitHubSettings(token: String, repo: String) {

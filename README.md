@@ -19,8 +19,9 @@ dispositivo ejecuta.
 
 ## Características
 
-- **Chat con streaming** sobre Firebase AI Logic, con selector de modelo, nivel de razonamiento y
-  modo búsqueda.
+- **Chat con streaming multi-proveedor**: Gemini vía Firebase AI Logic, un endpoint gratuito que
+  funciona sin cuenta ni API key, y OpenAI, DeepSeek, Grok, Perplexity, OpenRouter u Ollama con tu
+  propia clave. Selector de modelo, nivel de razonamiento y modo búsqueda.
 - **Workspace aislado por proyecto** con rutas confinadas al directorio de la app.
 - **Acciones con aprobación obligatoria**: crear, editar, borrar archivos, exportar PDF y ejecutar
   comandos. Cada propuesta aparece como una tarjeta antes de tocar el disco.
@@ -111,6 +112,10 @@ qué falta en cada caso y permite ejecutar un script de aprovisionamiento
   campos y `affectedKeys()` en cada actualización. Los tests de reglas viven en
   `firestore.test.js`.
 - **Sin credenciales en el cliente**: App Check con reCAPTCHA y sin claves de API embebidas.
+- **Claves de proveedor cifradas**: las API keys que pegas en Ajustes se guardan con AES-256-GCM
+  usando una clave del Android Keystore, nunca en texto plano.
+- **Informes de fallo redactados**: antes de escribir el diagnóstico se eliminan tokens y claves
+  (`sk-`, `pplx-`, `ghp_`, `AIza`, `Bearer ...`) para que puedas pegarlo en un issue sin riesgo.
 
 El límite de confianza está claro y conviene respetarlo: el texto que produce el modelo se
 ejecuta tal cual tras la aprobación. Si copias archivos de terceros al workspace, revisa las

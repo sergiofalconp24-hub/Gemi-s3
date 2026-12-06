@@ -276,6 +276,9 @@ fun ChatScreen(viewModel: ChatViewModel) {
         onSelectAiModel = { viewModel.selectAiModel(it) },
         onSelectLanguage = { viewModel.setLanguage(it) },
         onSaveGitHub = { token, repo -> viewModel.saveGitHubSettings(token, repo) },
+        onSaveAiProvider = { provider, model, key, base ->
+          viewModel.saveAiProvider(provider, model, key, base)
+        },
         onRequestNotifications = {
           if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             genericPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
