@@ -165,7 +165,7 @@ jobs:
           if-no-files-found: error
 
       - name: Publish GitHub Release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ steps.version.outputs.tag }}
           name: ${{ github.event.inputs.release_title || format('Gemi s3 {0}', steps.version.outputs.version_name) }}
