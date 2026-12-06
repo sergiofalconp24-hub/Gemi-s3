@@ -49,7 +49,41 @@ object CrashReporter {
       out.println()
       error.printStackTrace(out)
     }
-    file(app).writeText(buffer.toString().take(MAX_CHARS))
+    file(app).writeText(redact(buffer.toString()).take(MAX_CHARS))
+  }
+
+  /**
+   * Removes anything that looks like a credential before it touches disk: provider keys, GitHub
+   * tokens, bearer headers and long base64 blobs. A crash report can be copied and pasted into an
+   * issue, so it must never carry a usable secret.
+   */
+  private val SECRET_PATTERNS =
+    listOf(
+      Regex("sk-[A-Za-z0-9_\\-]{12,}"),
+      Regex("pplx-[A-Za-z0-9]{12,}"),
+      Regex("xai-[A-Za-z0-9]{12,}"),
+      Regex("AIza[0-9A-Za-z_\\-]{20,}"),
+      Regex("gh[pousr]_[A-Za-z0-9]{20,}"),
+      Regex("github_pat_[A-Za-z0-9_]{20,}"),
+      Regex("(?i)bearer\\s+[A-Za-z0-9._\\-]{12,}"),
+      Regex("(?i)(api[_-]?key|token|password|secret)\\s*[=:]\\s*[^\\s,;\"']{6,}"),
+    )
+
+  fun redact(text: String): String {
+    var out = text
+    SECRET_PATTERNS.forEach { pattern ->
+      out = pattern.replace(out) { match ->
+        val label = match.value.substringBefore('=').substringBefore(':').trim()
+        if (label.contains("key", true) || label.contains("token", true) ||
+          label.contains("password", true) || label.contains("secret", true)
+        ) {
+          "$label=[redacted]"
+        } else {
+          "[redacted]"
+        }
+      }
+    }
+    return out
   }
 
   fun lastCrash(context: Context): String? =

@@ -109,6 +109,7 @@ import com.example.auth.GemiWhaleEmblem
 import com.example.auth.signOutSecurely
 import com.example.diagnostics.CrashReporter
 import com.example.i18n.AppI18n
+import com.example.data.FirebaseAvailability
 import com.example.i18n.UiStrings
 import com.example.permissions.PermissionInspector
 import com.example.ui.components.CommandOutputLogCard
@@ -243,7 +244,7 @@ fun ChatScreen(viewModel: ChatViewModel) {
     }
   }
 
-  val currentUser = Firebase.auth.currentUser
+  val currentUser = FirebaseAvailability.currentUserOrNull()
   val credentialManager = remember { CredentialManager.create(context) }
 
   ModalNavigationDrawer(
@@ -276,6 +277,9 @@ fun ChatScreen(viewModel: ChatViewModel) {
         onSelectAiModel = { viewModel.selectAiModel(it) },
         onSelectLanguage = { viewModel.setLanguage(it) },
         onSaveGitHub = { token, repo -> viewModel.saveGitHubSettings(token, repo) },
+        onSaveAiProvider = { provider, model, key, base ->
+          viewModel.saveAiProvider(provider, model, key, base)
+        },
         onRequestNotifications = {
           if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             genericPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)

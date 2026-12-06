@@ -19,6 +19,10 @@ data class UserPreferences(
   val selectedAiModel: String = "gemini-4-hydrogen",
   val githubToken: String? = null,
   val githubDefaultRepo: String? = null,
+  val aiProviderId: String = "gemini",
+  val aiApiKey: String? = null,
+  val aiModelOverride: String? = null,
+  val aiBaseUrlOverride: String? = null,
 )
 
 class AppPreferencesRepository(context: Context) {
@@ -33,6 +37,10 @@ class AppPreferencesRepository(context: Context) {
     val SELECTED_AI_MODEL = stringPreferencesKey("selected_ai_model")
     val GITHUB_TOKEN = stringPreferencesKey("github_token")
     val GITHUB_DEFAULT_REPO = stringPreferencesKey("github_default_repo")
+    val AI_PROVIDER = stringPreferencesKey("ai_provider")
+    val AI_API_KEY = stringPreferencesKey("ai_api_key_enc")
+    val AI_MODEL_OVERRIDE = stringPreferencesKey("ai_model_override")
+    val AI_BASE_URL = stringPreferencesKey("ai_base_url")
   }
 
   val preferences: Flow<UserPreferences> =
@@ -46,6 +54,10 @@ class AppPreferencesRepository(context: Context) {
         selectedAiModel = prefs[Keys.SELECTED_AI_MODEL] ?: "gemini-4-hydrogen",
         githubToken = prefs[Keys.GITHUB_TOKEN],
         githubDefaultRepo = prefs[Keys.GITHUB_DEFAULT_REPO],
+        aiProviderId = prefs[Keys.AI_PROVIDER] ?: "gemini",
+        aiApiKey = SecureStore.decrypt(prefs[Keys.AI_API_KEY]),
+        aiModelOverride = prefs[Keys.AI_MODEL_OVERRIDE],
+        aiBaseUrlOverride = prefs[Keys.AI_BASE_URL],
       )
     }
 
@@ -82,6 +94,25 @@ class AppPreferencesRepository(context: Context) {
       val clean = repo?.trim().orEmpty()
       if (clean.isEmpty()) prefs.remove(Keys.GITHUB_DEFAULT_REPO)
       else prefs[Keys.GITHUB_DEFAULT_REPO] = clean
+    }
+  }
+
+  suspend fun setAiProvider(providerId: String, model: String?, apiKey: String?, baseUrl: String?) {
+    dataStore.edit { prefs ->
+      prefs[Keys.AI_PROVIDER] = providerId
+      val cleanModel = model?.trim().orEmpty()
+      if (cleanModel.isEmpty()) prefs.remove(Keys.AI_MODEL_OVERRIDE)
+      else prefs[Keys.AI_MODEL_OVERRIDE] = cleanModel
+      val cleanBase = baseUrl?.trim().orEmpty()
+      if (cleanBase.isEmpty()) prefs.remove(Keys.AI_BASE_URL) else prefs[Keys.AI_BASE_URL] = cleanBase
+      val cleanKey = apiKey?.trim().orEmpty()
+      if (cleanKey.isEmpty()) {
+        prefs.remove(Keys.AI_API_KEY)
+      } else {
+        // Never persist a provider key in clear text: Keystore encryption, or drop it entirely.
+        val sealed = SecureStore.encrypt(cleanKey)
+        if (sealed == null) prefs.remove(Keys.AI_API_KEY) else prefs[Keys.AI_API_KEY] = sealed
+      }
     }
   }
 

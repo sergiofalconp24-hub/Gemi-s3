@@ -4,6 +4,34 @@ Todas las versiones notables de Gemi s3. El formato sigue
 [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y el versionado
 [SemVer](https://semver.org/lang/es/).
 
+## [5.0.0] - 2026-12-06
+
+### Añadido
+- Selector de proveedor de IA con ocho backends: Gemini (Firebase), un endpoint gratuito que
+  funciona sin cuenta ni API key, OpenAI, DeepSeek, Grok (xAI), Perplexity con fuentes web,
+  OpenRouter y un Ollama local.
+- Cliente propio del dialecto OpenAI `chat/completions` con streaming SSE, lectura del razonamiento
+  (`reasoning_content` / `reasoning`) y anexado de citas de Perplexity al final de la respuesta.
+- Instrucción de sistema única (`GemiPrompts`) compartida por todos los proveedores, para que las
+  reglas de seguridad, el formato `<gemi_action>` y el modo pensar sean idénticos en cualquiera.
+- Las API keys se cifran con AES-256-GCM y una clave del Android Keystore: nunca se guardan en claro.
+
+### Seguridad
+- Los informes de fallo se redactan antes de escribirse: claves `sk-`, `pplx-`, `xai-`, `AIza`,
+  tokens `ghp_`/`github_pat_`, cabeceras `Bearer` y pares `token=...` quedan como `[redacted]`.
+
+### Cambiado
+- Los ajustes de IA muestran el proveedor activo, su modelo y un botón para configurar clave,
+  modelo y URL base sin salir del panel.
+
+### Corregido
+- **La app ya no se cierra al abrir.** Las versiones 4.0.1 y 4.1.0 se publicaron sin
+  `google-services.json`, así que `Firebase.auth` lanzaba una excepción en el primer fotograma y
+  la app moría antes de mostrar nada. Ahora la configuración de Firebase se comprueba antes de
+  usarla y, si falta, la app entra en modo local: workspace, proyectos, historial y chat funcionan
+  sin cuenta, guardando todo en el almacenamiento privado del dispositivo.
+- El cierre de sesión y la lectura del usuario actual nunca lanzan si Firebase no está disponible.
+
 ## [4.0.1] - 2026-12-06
 
 ### Añadido

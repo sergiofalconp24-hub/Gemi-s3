@@ -83,6 +83,7 @@ import androidx.compose.ui.unit.sp
 import com.example.contracts.BridgeDiagnostics
 import com.example.contracts.ToolchainStatus
 import com.example.data.UserPreferences
+import com.example.ai.AiProvider
 import com.example.i18n.UiStrings
 import com.example.model.ChatSession
 import com.example.model.ExecutionBridge
@@ -119,6 +120,7 @@ fun GemiDrawerContent(
   onSelectAiModel: (String) -> Unit,
   onSelectLanguage: (String) -> Unit,
   onSaveGitHub: (String, String) -> Unit,
+  onSaveAiProvider: (AiProvider, String, String, String) -> Unit,
   onRequestNotifications: () -> Unit,
   onRequestStorage: () -> Unit,
   onRequestAllFilesExternal: () -> Unit,
@@ -137,6 +139,7 @@ fun GemiDrawerContent(
   var showCreateProjectDialog by remember { mutableStateOf(false) }
   var showPermissionsDialog by remember { mutableStateOf(false) }
   var showGitHubDialog by remember { mutableStateOf(false) }
+  var configuringProvider by remember { mutableStateOf<AiProvider?>(null) }
 
   ModalDrawerSheet(
     drawerContainerColor = if (colors.isGlass) Color.Transparent else colors.drawerBackground,
@@ -175,13 +178,27 @@ fun GemiDrawerContent(
             Spacer(Modifier.width(10.dp))
             Column(modifier = Modifier.weight(1f)) {
               Text(
-                text = userDisplayName.ifBlank { strings.drawerProjects },
+                text =
+                  userDisplayName.ifBlank {
+                    if (strings.languageCode == "es") "Modo local" else "Local mode"
+                  },
                 color = colors.textPrimary,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
               )
+              if (userEmail.isBlank()) {
+                Text(
+                  text =
+                    if (strings.languageCode == "es") "Sin cuenta · datos en este dispositivo"
+                    else "No account · data on this device",
+                  color = colors.mutedPlaceholder,
+                  fontSize = 10.sp,
+                  maxLines = 1,
+                  overflow = TextOverflow.Ellipsis,
+                )
+              }
               if (userEmail.isNotBlank()) {
                 Text(
                   text = userEmail,
@@ -371,6 +388,110 @@ fun GemiDrawerContent(
               LanguageChip(label = "EN", selected = prefs.languageCode != "es", onClick = { onSelectLanguage("en") })
               LanguageChip(label = "ES", selected = prefs.languageCode == "es", onClick = { onSelectLanguage("es") })
             }
+          }
+        }
+
+        // AI provider (multi-model, one of them free and keyless)
+        GlassCard {
+          val spanish = strings.languageCode == "es"
+          val activeProvider = AiProvider.fromId(prefs.aiProviderId)
+          Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+          ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+              Icon(Icons.Outlined.Public, contentDescription = null, tint = colors.brandBlue, modifier = Modifier.size(16.dp))
+              Spacer(Modifier.width(8.dp))
+              Text(
+                text = if (spanish) "Proveedor de IA" else "AI provider",
+                color = colors.textPrimary,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+              )
+            }
+            if (activeProvider.free) {
+              Surface(shape = RoundedCornerShape(999.dp), color = StatusGreen.copy(alpha = 0.16f)) {
+                Text(
+                  text = if (spanish) "SIN COSTE" else "NO COST",
+                  color = StatusGreen,
+                  fontSize = 9.sp,
+                  fontWeight = FontWeight.Bold,
+                  modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                )
+              }
+            } else {
+              Surface(shape = RoundedCornerShape(999.dp), color = colors.activeChipBg) {
+                Text(
+                  text = if (spanish) "TU CLAVE" else "YOUR KEY",
+                  color = colors.mutedPlaceholder,
+                  fontSize = 9.sp,
+                  fontWeight = FontWeight.Bold,
+                  modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                )
+              }
+            }
+          }
+          Spacer(Modifier.height(2.dp))
+          Text(
+            text =
+              (if (spanish) activeProvider.hint else activeProvider.hint),
+            color = colors.mutedPlaceholder,
+            fontSize = 10.sp,
+            lineHeight = 13.sp,
+          )
+          Spacer(Modifier.height(8.dp))
+          FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+          ) {
+            AiProvider.picker().forEach { option ->
+              val isActive = option.id == activeProvider.id
+              Surface(
+                shape = RoundedCornerShape(999.dp),
+                color = if (isActive) colors.brandBlue.copy(alpha = 0.18f) else colors.composerBg,
+                border = BorderStroke(1.dp, if (isActive) colors.brandBlue else colors.composerBorder),
+                modifier =
+                  Modifier.testTag("provider_${option.id}")
+                    .clickable {
+                      if (option.needsKey || option.id != activeProvider.id) {
+                        configuringProvider = option
+                      } else {
+                        onSaveAiProvider(option, option.defaultModel, "", option.baseUrl)
+                      }
+                    },
+              ) {
+                Text(
+                  text = option.label,
+                  color = if (isActive) colors.brandBlue else colors.textPrimary,
+                  fontSize = 10.sp,
+                  fontWeight = if (isActive) FontWeight.SemiBold else FontWeight.Normal,
+                  modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+                )
+              }
+            }
+          }
+          Spacer(Modifier.height(6.dp))
+          Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+          ) {
+            Text(
+              text = prefs.aiModelOverride ?: activeProvider.defaultModel,
+              color = colors.mutedPlaceholder,
+              fontSize = 10.sp,
+              maxLines = 1,
+              overflow = TextOverflow.Ellipsis,
+              modifier = Modifier.weight(1f),
+            )
+            Text(
+              text = if (spanish) "Configurar" else "Configure",
+              color = colors.brandBlue,
+              fontSize = 10.sp,
+              fontWeight = FontWeight.Medium,
+              modifier = Modifier.clickable { configuringProvider = activeProvider },
+            )
           }
         }
 
@@ -598,6 +719,21 @@ fun GemiDrawerContent(
         showCreateProjectDialog = false
         onCreateProject(name, stack, bridge, folderUri)
       },
+    )
+  }
+
+  configuringProvider?.let { selected ->
+    ProviderSettingsDialog(
+      provider = selected,
+      initialModel = if (selected.id == prefs.aiProviderId) prefs.aiModelOverride.orEmpty() else "",
+      initialKey = if (selected.id == prefs.aiProviderId) prefs.aiApiKey.orEmpty() else "",
+      initialBaseUrl = if (selected.id == prefs.aiProviderId) prefs.aiBaseUrlOverride.orEmpty() else "",
+      strings = strings,
+      onSave = { model, key, base ->
+        onSaveAiProvider(selected, model, key, base)
+        configuringProvider = null
+      },
+      onDismiss = { configuringProvider = null },
     )
   }
 
@@ -1014,5 +1150,73 @@ private fun GitHubSettingsDialog(
     dismissButton = {
       TextButton(onClick = onDismiss) { Text(strings.cancelLabel) }
     },
+  )
+}
+
+@Composable
+private fun ProviderSettingsDialog(
+  provider: AiProvider,
+  initialModel: String,
+  initialKey: String,
+  initialBaseUrl: String,
+  strings: UiStrings,
+  onSave: (String, String, String) -> Unit,
+  onDismiss: () -> Unit,
+) {
+  val spanish = strings.languageCode == "es"
+  var model by remember(provider.id) { mutableStateOf(initialModel.ifBlank { provider.defaultModel }) }
+  var key by remember(provider.id) { mutableStateOf(initialKey) }
+  var baseUrl by remember(provider.id) { mutableStateOf(initialBaseUrl.ifBlank { provider.baseUrl }) }
+
+  AlertDialog(
+    onDismissRequest = onDismiss,
+    title = { Text(provider.label) },
+    text = {
+      Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(
+          text =
+            if (spanish) {
+              "La clave se cifra con el Android Keystore y solo se envía al servidor de este proveedor. Si dejas la clave vacía, se borra."
+            } else {
+              "The key is encrypted with the Android Keystore and sent only to this provider. Leaving it empty removes it."
+            },
+          fontSize = 11.sp,
+          color = LocalGemiColors.current.mutedPlaceholder,
+        )
+        OutlinedTextField(
+          value = model,
+          onValueChange = { model = it },
+          label = { Text(if (spanish) "Modelo" else "Model") },
+          placeholder = { Text(provider.defaultModel) },
+          singleLine = true,
+          modifier = Modifier.fillMaxWidth().testTag("provider_model_field"),
+        )
+        if (provider.needsKey) {
+          OutlinedTextField(
+            value = key,
+            onValueChange = { key = it },
+            label = { Text(if (spanish) "API key" else "API key") },
+            singleLine = true,
+            visualTransformation = PasswordVisualTransformation(),
+            modifier = Modifier.fillMaxWidth().testTag("provider_key_field"),
+          )
+        }
+        if (provider != AiProvider.perplexity && provider != AiProvider.ollama) {
+          OutlinedTextField(
+            value = baseUrl,
+            onValueChange = { baseUrl = it },
+            label = { Text(if (spanish) "URL base" else "Base URL") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+          )
+        }
+      }
+    },
+    confirmButton = {
+      TextButton(onClick = { onSave(model.trim(), key.trim(), baseUrl.trim()) }) {
+        Text(if (spanish) "Usar" else "Use")
+      }
+    },
+    dismissButton = { TextButton(onClick = onDismiss) { Text(strings.cancelLabel) } },
   )
 }
