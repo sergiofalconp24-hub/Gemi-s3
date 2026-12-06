@@ -1,6 +1,8 @@
 {
   "name": "Gemi s3",
-  "description": "Minimalist Gemini AI developer assistant with approval-gated file workspace, PDF/Web export, and Termux/Shizuku/Root execution bridges.",
+  "description": "Asistente de desarrollo Android con Gemini: workspace aislado, acciones con aprobación, exportación a PDF y ejecución de comandos vía Termux, Shizuku o Root.",
   "requestFramePermissions": [],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
 }

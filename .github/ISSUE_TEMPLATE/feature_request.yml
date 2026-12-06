@@ -1,0 +1,31 @@
+name: Propuesta de mejora
+description: Idea para el proyecto
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Qué problema resuelve
+      description: Describe la situación actual, no solo la solución que imaginas.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Propuesta
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternativas consideradas
+    validations:
+      required: false
+  - type: checkboxes
+    id: scope
+    attributes:
+      label: Alcance
+      options:
+        - label: Afecta al modelo de seguridad o a las aprobaciones
+        - label: Añade una dependencia nueva
+        - label: Cambia el formato de datos en Firestore

@@ -1,0 +1,60 @@
+name: Reporte de error
+description: Algo no funciona como debería
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Antes de continuar: revisa que no exista ya un issue abierto con el mismo problema.
+        No incluyas credenciales, tokens ni el contenido de `google-services.json`.
+  - type: input
+    id: version
+    attributes:
+      label: Versión de Gemi s3
+      description: La ves en Ajustes o en el nombre del APK descargado.
+      placeholder: "4.0"
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Dispositivo y versión de Android
+      placeholder: "Pixel 8, Android 16"
+    validations:
+      required: true
+  - type: dropdown
+    id: bridge
+    attributes:
+      label: Puente de ejecución
+      options:
+        - INTERNAL_SANDBOX
+        - TERMUX
+        - SHIZUKU
+        - ROOT
+        - No aplica
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Pasos para reproducir
+      placeholder: |
+        1. Abrir un proyecto con stack PYTHON
+        2. Pedir un script que lea un CSV
+        3. Aprobar la tarjeta de comando
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Comportamiento esperado
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs o capturas
+      description: Salida de la consola integrada o `adb logcat`, si la tienes.
+      render: shell
+    validations:
+      required: false

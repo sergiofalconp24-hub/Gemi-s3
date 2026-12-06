@@ -1,4 +1,4 @@
-name: Build and Release Android APK
+name: Release APK
 
 on:
   push:
@@ -7,13 +7,12 @@ on:
   workflow_dispatch:
     inputs:
       tag_name:
-        description: 'Release tag (e.g. v3.0.0)'
-        required: false
-        default: 'v3.0.0'
+        description: 'Tag to publish (created at the current HEAD if missing, e.g. v4.0.0)'
+        required: true
       release_title:
         description: 'Release title'
         required: false
-        default: 'Gemi s3 Release'
+        default: ''
       is_prerelease:
         description: 'Mark as pre-release'
         type: boolean
@@ -22,13 +21,18 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
-  build-and-release:
+  publish:
     name: Build & Publish APK
     runs-on: ubuntu-latest
+    timeout-minutes: 45
 
     steps:
-      - name: Checkout source code
+      - name: Checkout
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
@@ -40,95 +44,137 @@ jobs:
           java-version: '21'
           cache: 'gradle'
 
-      - name: Make Gradle wrapper executable
-        run: chmod +x gradlew
-
-      - name: Restore or Generate Android Keystore
+      - name: Resolve version
+        id: version
         run: |
-          if [ -f "debug.keystore.base64" ]; then
-            echo "Restoring debug keystore from base64..."
-            base64 -d debug.keystore.base64 > debug.keystore
-          elif [ ! -f "debug.keystore" ]; then
-            echo "Generating fallback debug keystore..."
+          set -euo pipefail
+          VERSION_NAME=$(grep -oP 'versionName\s*=\s*"\K[^"]+' app/build.gradle.kts | head -n1)
+          VERSION_CODE=$(grep -oP 'versionCode\s*=\s*\K[0-9]+' app/build.gradle.kts | head -n1)
+          if [ -z "${VERSION_NAME:-}" ]; then
+            echo "::error::Could not read versionName from app/build.gradle.kts"
+            exit 1
+          fi
+
+          REF_TAG="${{ github.event.inputs.tag_name }}"
+          if [ -z "$REF_TAG" ]; then
+            REF_TAG="${GITHUB_REF_NAME}"
+          fi
+          if [ -z "$REF_TAG" ]; then
+            echo "::error::No tag provided for workflow_dispatch and no tag ref available."
+            exit 1
+          fi
+
+          echo "version_name=$VERSION_NAME" >> "$GITHUB_OUTPUT"
+          echo "version_code=$VERSION_CODE" >> "$GITHUB_OUTPUT"
+          echo "tag=$REF_TAG" >> "$GITHUB_OUTPUT"
+          echo "Releasing $REF_TAG (versionName $VERSION_NAME, versionCode $VERSION_CODE)"
+
+      - name: Restore debug keystore
+        run: |
+          set -euo pipefail
+          if [ -n "${{ secrets.DEBUG_KEYSTORE_BASE64 }}" ]; then
+            echo "${{ secrets.DEBUG_KEYSTORE_BASE64 }}" | base64 -d > debug.keystore
+          else
             keytool -genkeypair -v -keystore debug.keystore -alias androiddebugkey \
               -keyalg RSA -keysize 2048 -validity 10000 \
               -storepass android -keypass android \
               -dname "CN=Android Debug,O=Android,C=US"
           fi
 
-      - name: Run Unit & Robolectric Tests
+      - name: Restore release keystore
+        id: signing
+        run: |
+          set -euo pipefail
+          if [ -n "${{ secrets.RELEASE_KEYSTORE_BASE64 }}" ]; then
+            echo "${{ secrets.RELEASE_KEYSTORE_BASE64 }}" | base64 -d > my-upload-key.jks
+            {
+              echo "KEYSTORE_PATH=$GITHUB_WORKSPACE/my-upload-key.jks"
+              echo "STORE_PASSWORD=${{ secrets.RELEASE_STORE_PASSWORD }}"
+              echo "KEY_PASSWORD=${{ secrets.RELEASE_KEY_PASSWORD }}"
+            } >> "$GITHUB_ENV"
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+            echo "Release keystore restored; the APK will be release-signed."
+          else
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::RELEASE_KEYSTORE_BASE64 is not set; publishing a debug-signed APK."
+          fi
+
+      - name: Restore google-services.json
+        run: |
+          if [ -n "${{ secrets.GOOGLE_SERVICES_JSON }}" ]; then
+            echo "${{ secrets.GOOGLE_SERVICES_JSON }}" > app/google-services.json
+            echo "google-services.json restored."
+          else
+            echo "::notice::GOOGLE_SERVICES_JSON is not set; Google Sign-In will be unavailable in this APK."
+          fi
+
+      - name: Unit tests
         run: ./gradlew testDebugUnitTest --no-daemon --stacktrace
 
-      - name: Build Android APK
+      - name: Build APK
+        id: build
         run: |
-          ./gradlew assembleDebug --no-daemon --stacktrace
-
-      - name: Prepare Release Artifacts
-        id: prepare_assets
-        run: |
-          mkdir -p release-assets
-          
-          TAG="${{ github.event.inputs.tag_name }}"
-          if [ -z "$TAG" ]; then
-            TAG="${{ github.ref_name }}"
-          fi
-          if [ -z "$TAG" ] || [ "$TAG" = "main" ] || [ "$TAG" = "master" ]; then
-            TAG="v3.0.0"
-          fi
-          
-          APK_SRC="app/build/outputs/apk/debug/app-debug.apk"
-          APK_DEST="release-assets/Gemi-s3-${TAG}.apk"
-          
-          if [ -f "$APK_SRC" ]; then
-            cp "$APK_SRC" "$APK_DEST"
-            echo "Copied APK to $APK_DEST"
+          set -euo pipefail
+          if [ "${{ steps.signing.outputs.signed }}" = "true" ]; then
+            ./gradlew assembleRelease --no-daemon --stacktrace
+            SOURCE="app/build/outputs/apk/release/app-release.apk"
+            FLAVOR="release"
           else
-            echo "Error: $APK_SRC not found!"
-            find app/build/outputs/apk/ -type f || true
+            ./gradlew assembleDebug --no-daemon --stacktrace
+            SOURCE="app/build/outputs/apk/debug/app-debug.apk"
+            FLAVOR="debug"
+          fi
+          if [ ! -f "$SOURCE" ]; then
+            echo "::error::APK not found at $SOURCE"
+            find app/build/outputs/apk -type f || true
             exit 1
           fi
-          
-          cd release-assets
-          sha256sum *.apk > SHA256SUMS.txt
-          cd ..
-          
-          echo "tag=$TAG" >> $GITHUB_OUTPUT
+          echo "source=$SOURCE" >> "$GITHUB_OUTPUT"
+          echo "flavor=$FLAVOR" >> "$GITHUB_OUTPUT"
 
-      - name: Upload APK as Workflow Artifact
+      - name: Prepare release assets
+        id: assets
+        run: |
+          set -euo pipefail
+          mkdir -p release-assets
+          VERSION="${{ steps.version.outputs.version_name }}"
+          TAG="${{ steps.version.outputs.tag }}"
+          FLAVOR="${{ steps.build.outputs.flavor }}"
+          APK="release-assets/Gemi-s3-${VERSION}-${FLAVOR}.apk"
+          cp "${{ steps.build.outputs.source }}" "$APK"
+          (cd release-assets && sha256sum ./*.apk > SHA256SUMS.txt)
+          ls -lh release-assets
+          echo "apk=$APK" >> "$GITHUB_OUTPUT"
+
+      - name: Upload workflow artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Gemi-s3-${{ steps.prepare_assets.outputs.tag }}
+          name: Gemi-s3-${{ steps.version.outputs.version_name }}-${{ steps.build.outputs.flavor }}
           path: release-assets/
           retention-days: 30
+          if-no-files-found: error
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
-        if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
         with:
-          tag_name: ${{ steps.prepare_assets.outputs.tag }}
-          name: ${{ github.event.inputs.release_title || steps.prepare_assets.outputs.tag }}
-          prerelease: ${{ github.event.inputs.is_prerelease || false }}
+          tag_name: ${{ steps.version.outputs.tag }}
+          name: ${{ github.event.inputs.release_title || format('Gemi s3 {0}', steps.version.outputs.version_name) }}
+          prerelease: ${{ github.event.inputs.is_prerelease == 'true' }}
           generate_release_notes: true
+          fail_on_unmatched_files: true
           files: |
             release-assets/*.apk
             release-assets/SHA256SUMS.txt
           body: |
-            ### 🚀 Gemi s3 - Native Android Application
+            Gemi s3 ${{ steps.version.outputs.version_name }} (versionCode ${{ steps.version.outputs.version_code }})
 
-            Compiled APK ready to install on your Android device.
+            APK compiled from ${{ github.sha }}. Signed as: ${{ steps.build.outputs.flavor }}.
+            Verify the download against SHA256SUMS.txt.
 
-            #### ✨ Key Highlights
-            - **Google Gemini AI with Model Switcher**: Support for free models (`Gemini 4 Hydrogen`, `Gemini 3.5 Flash-Lite`, `Gemini 3.8 Flash`).
-            - **HyperOS 4 Glass Effect**: Translucent frosted acrylic glass UI with specular light borders.
-            - **Dedicated Terminal Console**: Real-time terminal for script execution with log stream and process control.
-            - **Custom Storage Directory Picker**: Choose or create any folder in your device storage as project workspace.
-            - **Centralized Permissions Management**: Manage runtime and bridge permissions from a dedicated menu.
-            - **Execution Bridges**: Full compatibility with Termux (`RUN_COMMAND`), Shizuku binder, and Root (`su`).
+            Installation: download the APK, open it on your device and allow installation
+            from your browser or file manager if prompted.
 
-            #### 📲 Installation
-            1. Download the `.apk` file below.
-            2. Open the file on your Android device.
-            3. If prompted, allow installation from your browser/file manager.
-            4. Enjoy Gemi s3!
+            Google Sign-In requires a build with google-services.json configured. Command
+            execution requires Termux, Shizuku or Root enabled from the app drawer.
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
