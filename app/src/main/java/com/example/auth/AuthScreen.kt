@@ -174,7 +174,8 @@ fun signOutSecurely(
       } catch (e: Exception) {
         Log.w("Auth", "Failed to clear credential state: ${e.message}")
       } finally {
-        Firebase.auth.signOut()
+        // A build without Firebase config must not crash when the user taps sign out.
+        runCatching { Firebase.auth.signOut() }
         onSignOutComplete()
       }
     }

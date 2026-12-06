@@ -178,13 +178,27 @@ fun GemiDrawerContent(
             Spacer(Modifier.width(10.dp))
             Column(modifier = Modifier.weight(1f)) {
               Text(
-                text = userDisplayName.ifBlank { strings.drawerProjects },
+                text =
+                  userDisplayName.ifBlank {
+                    if (strings.languageCode == "es") "Modo local" else "Local mode"
+                  },
                 color = colors.textPrimary,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
               )
+              if (userEmail.isBlank()) {
+                Text(
+                  text =
+                    if (strings.languageCode == "es") "Sin cuenta · datos en este dispositivo"
+                    else "No account · data on this device",
+                  color = colors.mutedPlaceholder,
+                  fontSize = 10.sp,
+                  maxLines = 1,
+                  overflow = TextOverflow.Ellipsis,
+                )
+              }
               if (userEmail.isNotBlank()) {
                 Text(
                   text = userEmail,

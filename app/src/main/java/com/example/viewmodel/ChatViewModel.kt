@@ -16,7 +16,8 @@ import com.example.contracts.CommandRunner
 import com.example.contracts.TerminalSessionState
 import com.example.contracts.ToolchainStatus
 import com.example.data.AppPreferencesRepository
-import com.example.data.FirestoreProjectRepository
+import com.example.data.FirebaseAvailability
+import com.example.data.GemiProjectRepository
 import com.example.data.UserPreferences
 import com.example.i18n.AppI18n
 import com.example.model.ApprovalStatus
@@ -55,7 +56,7 @@ import kotlinx.coroutines.withContext
 
 class ChatViewModel(
   private val currentUserId: String,
-  private val projectRepo: FirestoreProjectRepository,
+  private val projectRepo: GemiProjectRepository,
   private val aiRepo: GeminiAiRepository,
   private val prefsRepo: AppPreferencesRepository,
   val workspaceManager: WorkspaceManager,
@@ -259,7 +260,7 @@ class ChatViewModel(
 
   init {
     viewModelScope.launch {
-      val user = Firebase.auth.currentUser
+      val user = FirebaseAvailability.currentUserOrNull()
       projectRepo.ensureUserProfile(
         displayName = user?.displayName ?: "Gemi Developer",
         email = user?.email,

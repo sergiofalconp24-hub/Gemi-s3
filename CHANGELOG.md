@@ -24,6 +24,14 @@ Todas las versiones notables de Gemi s3. El formato sigue
 - Los ajustes de IA muestran el proveedor activo, su modelo y un botón para configurar clave,
   modelo y URL base sin salir del panel.
 
+### Corregido
+- **La app ya no se cierra al abrir.** Las versiones 4.0.1 y 4.1.0 se publicaron sin
+  `google-services.json`, así que `Firebase.auth` lanzaba una excepción en el primer fotograma y
+  la app moría antes de mostrar nada. Ahora la configuración de Firebase se comprueba antes de
+  usarla y, si falta, la app entra en modo local: workspace, proyectos, historial y chat funcionan
+  sin cuenta, guardando todo en el almacenamiento privado del dispositivo.
+- El cierre de sesión y la lectura del usuario actual nunca lanzan si Firebase no está disponible.
+
 ## [4.0.1] - 2026-12-06
 
 ### Añadido

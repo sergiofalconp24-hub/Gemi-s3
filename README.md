@@ -55,6 +55,13 @@ El modelo nunca escribe en disco. Emite bloques estructurados:
 `ProposalParser` los extrae del texto, la UI los muestra como propuestas y solo el botón de
 aprobar invoca `WorkspaceManager` o `AndroidCommandRunner`.
 
+## Modo local sin Firebase
+
+Si el APK se compila sin `google-services.json`, la app ya no se cierra: arranca en modo local, con
+proyectos e historial guardados en el propio dispositivo y sin inicio de sesión. Para tener cuenta,
+Firestore y el historial sincronizado, coloca el archivo en `app/google-services.json` o define el
+secreto `GOOGLE_SERVICES_JSON` en el repositorio antes de publicar.
+
 ## Requisitos
 
 - JDK 21

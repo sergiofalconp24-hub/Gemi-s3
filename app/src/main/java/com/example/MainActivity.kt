@@ -6,6 +6,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
@@ -19,6 +20,9 @@ import com.example.ai.configureAppCheck
 import com.example.auth.AuthScreen
 import com.example.bridge.AndroidCommandRunner
 import com.example.data.AppPreferencesRepository
+import com.example.data.FirebaseAvailability
+import com.example.data.GemiProjectRepository
+import com.example.data.LocalProjectRepository
 import com.example.data.FirestoreProjectRepository
 import com.example.data.UserPreferences
 import com.example.diagnostics.CrashReporter
@@ -62,24 +66,33 @@ internal fun FirebaseAuth.authStateFlow(): Flow<FirebaseUser?> = callbackFlow {
 }
 
 @Composable
-fun AppNavigation(auth: FirebaseAuth = Firebase.auth) {
+fun AppNavigation() {
   val context = LocalContext.current
   val prefsRepo = remember { AppPreferencesRepository(context) }
   val prefs by prefsRepo.preferences.collectAsStateWithLifecycle(initialValue = UserPreferences())
   val strings = remember(prefs.languageCode) { AppI18n.forCode(prefs.languageCode) }
 
+  // A build without google-services.json has no default FirebaseApp: touching `Firebase.auth`
+  // used to crash before the first frame. Everything below degrades to an offline workspace.
+  val auth = remember { runCatching { Firebase.auth }.getOrNull() }
+  val firebaseReady = auth != null && FirebaseAvailability.isConfigured(context)
+
   val currentUser by
-    auth.authStateFlow().collectAsStateWithLifecycle(initialValue = auth.currentUser)
+    if (auth != null && firebaseReady) {
+      auth.authStateFlow().collectAsStateWithLifecycle(initialValue = auth.currentUser)
+    } else {
+      remember { mutableStateOf<FirebaseUser?>(null) }
+    }
   val user = currentUser
 
   GemiS3Theme(darkTheme = prefs.darkMode, glassEffect = prefs.glassEffectEnabled) {
-    if (user == null) {
+    if (user == null && firebaseReady) {
       AuthScreen(
         strings = strings,
         onAuthSuccess = {},
       )
     } else {
-      val uid = user.uid
+      val uid = user?.uid ?: LocalProjectRepository.LOCAL_USER_ID
       key(uid) {
         val chatViewModel: ChatViewModel =
           viewModel(
@@ -88,14 +101,19 @@ fun AppNavigation(auth: FirebaseAuth = Firebase.auth) {
               viewModelFactory {
                 initializer {
                   val app = checkNotNull(this[APPLICATION_KEY])
-                  val dbId = app.getString(R.string.firestore_database_id)
-                  val db = FirebaseFirestore.getInstance(dbId)
+                  val repository: GemiProjectRepository =
+                    if (firebaseReady) {
+                      val dbId = app.getString(R.string.firestore_database_id)
+                      FirestoreProjectRepository(FirebaseFirestore.getInstance(dbId))
+                    } else {
+                      LocalProjectRepository(app)
+                    }
                   val workspaceMgr = WorkspaceManager(app)
                   val runner = AndroidCommandRunner(app, workspaceMgr)
                   val voiceCtrl = VoiceController(app)
                   ChatViewModel(
                     currentUserId = uid,
-                    projectRepo = FirestoreProjectRepository(db),
+                    projectRepo = repository,
                     aiRepo = GeminiAiRepository(),
                     prefsRepo = AppPreferencesRepository(app),
                     workspaceManager = workspaceMgr,

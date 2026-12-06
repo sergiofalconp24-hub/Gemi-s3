@@ -29,7 +29,7 @@ import kotlinx.coroutines.tasks.await
 class FirestoreProjectRepository(
   private val db: FirebaseFirestore,
   private val auth: FirebaseAuth = Firebase.auth,
-) {
+) : GemiProjectRepository {
   constructor(context: Context) : this(
     FirebaseFirestore.getInstance(
       context.applicationContext.getString(R.string.firestore_database_id)
@@ -46,7 +46,7 @@ class FirestoreProjectRepository(
     return clean.take(120).ifBlank { "id_${UUID.randomUUID().toString().take(8)}" }
   }
 
-  suspend fun ensureUserProfile(displayName: String, email: String?): Result<Unit> {
+  override suspend fun ensureUserProfile(displayName: String, email: String?): Result<Unit> {
     val uid = auth.currentUser?.uid ?: return Result.failure(IllegalStateException("Not signed in"))
     val path = "users/$uid"
     return try {
@@ -82,7 +82,7 @@ class FirestoreProjectRepository(
     }
   }
 
-  fun observeProjects(userId: String): Flow<List<ProjectEntity>> = flow {
+  override fun observeProjects(userId: String): Flow<List<ProjectEntity>> = flow {
     val path = "users/$userId/projects"
     emitAll(
       db.collection("users")
@@ -111,7 +111,7 @@ class FirestoreProjectRepository(
     )
   }
 
-  suspend fun createProject(
+  override suspend fun createProject(
     name: String,
     stack: ProjectStack,
     bridge: ExecutionBridge,
@@ -157,7 +157,7 @@ class FirestoreProjectRepository(
     }
   }
 
-  suspend fun updateProject(
+  override suspend fun updateProject(
     projectId: String,
     name: String,
     stack: ProjectStack,
@@ -188,7 +188,7 @@ class FirestoreProjectRepository(
     }
   }
 
-  suspend fun deleteProject(projectId: String): Result<Unit> {
+  override suspend fun deleteProject(projectId: String): Result<Unit> {
     val uid = auth.currentUser?.uid ?: return Result.failure(IllegalStateException("Not signed in"))
     val path = "users/$uid/projects/$projectId"
     return try {
@@ -202,7 +202,7 @@ class FirestoreProjectRepository(
     }
   }
 
-  fun observeProjectFiles(userId: String, projectId: String): Flow<List<ProjectFileMeta>> = flow {
+  override fun observeProjectFiles(userId: String, projectId: String): Flow<List<ProjectFileMeta>> = flow {
     val path = "users/$userId/projects/$projectId/files"
     emitAll(
       db.collection("users")
@@ -233,7 +233,7 @@ class FirestoreProjectRepository(
     )
   }
 
-  suspend fun upsertProjectFileMeta(
+  override suspend fun upsertProjectFileMeta(
     projectId: String,
     relativePath: String,
     mimeType: String,
@@ -294,7 +294,7 @@ class FirestoreProjectRepository(
     }
   }
 
-  suspend fun deleteProjectFileMeta(projectId: String, relativePath: String): Result<Unit> {
+  override suspend fun deleteProjectFileMeta(projectId: String, relativePath: String): Result<Unit> {
     val uid = auth.currentUser?.uid ?: return Result.failure(IllegalStateException("Not signed in"))
     val fileId = sanitizeId("f_${relativePath}")
     val path = "users/$uid/projects/$projectId/files/$fileId"
@@ -316,7 +316,7 @@ class FirestoreProjectRepository(
     }
   }
 
-  fun observeSessions(userId: String, projectId: String): Flow<List<ChatSession>> = flow {
+  override fun observeSessions(userId: String, projectId: String): Flow<List<ChatSession>> = flow {
     val path = "users/$userId/projects/$projectId/sessions"
     emitAll(
       db.collection("users")
@@ -347,7 +347,7 @@ class FirestoreProjectRepository(
     )
   }
 
-  suspend fun createSession(projectId: String, title: String): Result<ChatSession> {
+  override suspend fun createSession(projectId: String, title: String): Result<ChatSession> {
     val uid = auth.currentUser?.uid ?: return Result.failure(IllegalStateException("Not signed in"))
     val sessionId = "sess_${UUID.randomUUID().toString().replace("-", "").take(16)}"
     val cleanTitle = title.trim().take(120).ifBlank { "New Chat" }
@@ -378,7 +378,7 @@ class FirestoreProjectRepository(
     }
   }
 
-  suspend fun updateSessionTitle(projectId: String, sessionId: String, title: String): Result<Unit> {
+  override suspend fun updateSessionTitle(projectId: String, sessionId: String, title: String): Result<Unit> {
     val uid = auth.currentUser?.uid ?: return Result.failure(IllegalStateException("Not signed in"))
     val path = "users/$uid/projects/$projectId/sessions/$sessionId"
     return try {
@@ -404,7 +404,7 @@ class FirestoreProjectRepository(
     }
   }
 
-  fun observeMessages(userId: String, projectId: String, sessionId: String): Flow<List<ChatMessage>> = flow {
+  override fun observeMessages(userId: String, projectId: String, sessionId: String): Flow<List<ChatMessage>> = flow {
     val path = "users/$userId/projects/$projectId/sessions/$sessionId/messages"
     emitAll(
       db.collection("users")
@@ -437,14 +437,14 @@ class FirestoreProjectRepository(
     )
   }
 
-  suspend fun addMessage(
+  override suspend fun addMessage(
     projectId: String,
     sessionId: String,
     role: String,
     text: String,
     thinkEnabled: Boolean,
     searchEnabled: Boolean,
-    attachmentSummary: String? = null,
+    attachmentSummary: String?,
   ): Result<String> {
     val uid = auth.currentUser?.uid ?: return Result.failure(IllegalStateException("Not signed in"))
     val messageId = "msg_${UUID.randomUUID().toString().replace("-", "").take(16)}"
