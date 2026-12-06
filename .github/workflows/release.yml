@@ -153,6 +153,13 @@ jobs:
                "release-assets/Gemi-s3-${VERSION}-release.apk"
           fi
 
+          # Stable filename so the website can always download the current build in one tap.
+          if [ "$FLAVOR" = "release" ]; then
+            cp "release-assets/Gemi-s3-${VERSION}-release.apk" release-assets/Gemi-s3-latest.apk
+          else
+            cp "release-assets/Gemi-s3-${VERSION}-debug.apk" release-assets/Gemi-s3-latest.apk
+          fi
+
           (cd release-assets && sha256sum ./*.apk > SHA256SUMS.txt)
           ls -lh release-assets
 

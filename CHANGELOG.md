@@ -4,6 +4,19 @@ Todas las versiones notables de Gemi s3. El formato sigue
 [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y el versionado
 [SemVer](https://semver.org/lang/es/).
 
+## [5.0.1] - 2026-12-06
+
+### Añadido
+- **Conectar Firebase sin recompilar**: en modo local, Ajustes ofrece importar el
+  `google-services.json` del proyecto. Se valida contra el paquete instalado, se guarda en el
+  almacenamiento privado y se aplica al arrancar, antes de cualquier llamada al SDK.
+- La página web descarga el APK directamente con `Gemi-s3-latest.apk`, sin pasar por la página de
+  la release.
+
+### Corregido
+- El botón de descarga ya no lleva a una lista de archivos: el navegador recibe el APK con
+  `Content-Disposition: attachment`.
+
 ## [5.0.0] - 2026-12-06
 
 ### Añadido

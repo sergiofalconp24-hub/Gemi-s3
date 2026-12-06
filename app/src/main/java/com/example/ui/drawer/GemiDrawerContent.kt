@@ -121,6 +121,7 @@ fun GemiDrawerContent(
   onSelectLanguage: (String) -> Unit,
   onSaveGitHub: (String, String) -> Unit,
   onSaveAiProvider: (AiProvider, String, String, String) -> Unit,
+  onImportFirebaseConfig: () -> Unit,
   onRequestNotifications: () -> Unit,
   onRequestStorage: () -> Unit,
   onRequestAllFilesExternal: () -> Unit,
@@ -235,6 +236,33 @@ fun GemiDrawerContent(
                 contentDescription = strings.drawerSignOut,
                 tint = StatusRed,
                 modifier = Modifier.size(18.dp),
+              )
+            }
+          }
+          if (userDisplayName.isBlank() && userEmail.isBlank()) {
+            Spacer(Modifier.height(8.dp))
+            Text(
+              text =
+                if (strings.languageCode == "es") {
+                  "Este build no trae configuración de Firebase. Importa tu google-services.json para activar la cuenta y el historial en la nube."
+                } else {
+                  "This build ships without Firebase configuration. Import your google-services.json to enable the account and cloud history."
+                },
+              color = colors.mutedPlaceholder,
+              fontSize = 10.sp,
+              lineHeight = 13.sp,
+            )
+            Spacer(Modifier.height(6.dp))
+            OutlinedButton(
+              onClick = onImportFirebaseConfig,
+              modifier = Modifier.fillMaxWidth().testTag("import_firebase_button"),
+              shape = RoundedCornerShape(10.dp),
+            ) {
+              Icon(Icons.Outlined.Security, contentDescription = null, modifier = Modifier.size(14.dp))
+              Spacer(Modifier.width(6.dp))
+              Text(
+                text = if (strings.languageCode == "es") "Conectar Firebase" else "Connect Firebase",
+                fontSize = 11.sp,
               )
             }
           }

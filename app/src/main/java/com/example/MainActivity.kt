@@ -21,6 +21,7 @@ import com.example.auth.AuthScreen
 import com.example.bridge.AndroidCommandRunner
 import com.example.data.AppPreferencesRepository
 import com.example.data.FirebaseAvailability
+import com.example.data.FirebaseRuntimeConfig
 import com.example.data.GemiProjectRepository
 import com.example.data.LocalProjectRepository
 import com.example.data.FirestoreProjectRepository
@@ -45,6 +46,9 @@ import kotlinx.coroutines.flow.callbackFlow
 class MainActivity : ComponentActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
+
+    // Apply a google-services.json imported from Settings before anything touches Firebase.
+    FirebaseRuntimeConfig.applyStored(this)
 
     // Capture the last crash so the next launch can show what went wrong instead of dying silently.
     CrashReporter.install(this)

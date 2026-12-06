@@ -58,9 +58,14 @@ aprobar invoca `WorkspaceManager` o `AndroidCommandRunner`.
 ## Modo local sin Firebase
 
 Si el APK se compila sin `google-services.json`, la app ya no se cierra: arranca en modo local, con
-proyectos e historial guardados en el propio dispositivo y sin inicio de sesión. Para tener cuenta,
-Firestore y el historial sincronizado, coloca el archivo en `app/google-services.json` o define el
-secreto `GOOGLE_SERVICES_JSON` en el repositorio antes de publicar.
+proyectos e historial guardados en el propio dispositivo y sin inicio de sesión.
+
+Para activar la cuenta y el historial en la nube hay dos caminos:
+
+1. **Sin recompilar**: Ajustes > Conectar Firebase, y elige tu `google-services.json`. Se valida
+   contra el paquete instalado y se aplica en el siguiente arranque.
+2. **En el build**: coloca el archivo en `app/google-services.json` o define el secreto
+   `GOOGLE_SERVICES_JSON` en el repositorio antes de publicar.
 
 ## Requisitos
 

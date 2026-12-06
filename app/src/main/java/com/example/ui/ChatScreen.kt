@@ -2,6 +2,7 @@ package com.example.ui
 
 import android.Manifest
 import android.content.Intent
+import android.widget.Toast
 import android.graphics.Bitmap
 import android.graphics.ImageDecoder
 import android.net.Uri
@@ -110,6 +111,7 @@ import com.example.auth.signOutSecurely
 import com.example.diagnostics.CrashReporter
 import com.example.i18n.AppI18n
 import com.example.data.FirebaseAvailability
+import com.example.data.FirebaseRuntimeConfig
 import com.example.i18n.UiStrings
 import com.example.permissions.PermissionInspector
 import com.example.ui.components.CommandOutputLogCard
@@ -222,6 +224,43 @@ fun ChatScreen(viewModel: ChatViewModel) {
       }
     }
 
+  val firebaseConfigLauncher =
+    rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+      if (uri != null) {
+        val text =
+          runCatching {
+              context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+            }
+            .getOrNull()
+        val ok = text != null && FirebaseRuntimeConfig.save(context, text)
+        Toast.makeText(
+            context,
+            if (ok) {
+              context.getString(android.R.string.ok) + " · " +
+                (if (prefs.languageCode == "es") "reinicia la app para entrar en la nube"
+                else "restart the app to enter the cloud")
+            } else {
+              if (prefs.languageCode == "es") {
+                "Ese archivo no es un google-services.json de este paquete"
+              } else {
+                "That file is not a google-services.json for this package"
+              }
+            },
+            Toast.LENGTH_LONG,
+          )
+          .show()
+        if (ok) {
+          runCatching {
+            val restart =
+              Intent(context, com.example.MainActivity::class.java).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+              }
+            context.startActivity(restart)
+          }
+        }
+      }
+    }
+
   val safTreeLauncher =
     rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
       if (uri != null) {
@@ -280,6 +319,7 @@ fun ChatScreen(viewModel: ChatViewModel) {
         onSaveAiProvider = { provider, model, key, base ->
           viewModel.saveAiProvider(provider, model, key, base)
         },
+        onImportFirebaseConfig = { firebaseConfigLauncher.launch(arrayOf("application/json", "text/plain", "*/*")) },
         onRequestNotifications = {
           if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             genericPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
