@@ -155,5 +155,4 @@ Los pull requests son bienvenidos. Antes de abrir uno:
 
 ## Licencia
 
-Este proyecto no tiene licencia definida todavía. Hasta que se añada una, todos los derechos
-quedan reservados al autor.
+MIT. Consulta [LICENSE](LICENSE).
