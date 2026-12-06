@@ -1,6 +1,10 @@
 # Gemi s3
 
 [![Android CI](https://github.com/sergiofalconp24-hub/Gemi-s3/actions/workflows/ci.yml/badge.svg)](https://github.com/sergiofalconp24-hub/Gemi-s3/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/sergiofalconp24-hub/Gemi-s3?label=APK)](https://github.com/sergiofalconp24-hub/Gemi-s3/releases/latest)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+![minSdk](https://img.shields.io/badge/minSdk-24-informational)
+![Kotlin](https://img.shields.io/badge/Kotlin-2.4.21-7F52FF)
 
 Asistente de desarrollo para Android que combina Gemini con un workspace de archivos aislado y
 ejecución real de comandos en el dispositivo. Escribes lo que quieres construir, el modelo propone
@@ -8,6 +12,10 @@ archivos y comandos, y nada se ejecuta hasta que lo apruebas.
 
 No es un chat con esteroides: es un entorno cerrado donde el modelo propone, tú apruebas y el
 dispositivo ejecuta.
+
+> **Descarga:** [última release](https://github.com/sergiofalconp24-hub/Gemi-s3/releases/latest)
+> (APK firmado, Android 7.0 o superior). El APK de las releases automáticas se firma en modo
+> debug hasta que configures tu keystore; sirve para instalar y probar, no para publicar en Play.
 
 ## Características
 
