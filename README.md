@@ -28,7 +28,12 @@ dispositivo ejecuta.
   interno como respaldo cuando ninguno está disponible.
 - **Exportación a PDF** nativa y vista previa de apps web generadas.
 - **Historial sincronizado** en Firestore por proyecto y sesión.
-- **Voz, adjuntos de imagen, tema claro/oscuro y efecto glass**, con interfaz en español e inglés.
+- **GitHub desde el chat**: leer archivos, explorar árboles, buscar código, ver y crear issues,
+  comentar y escribir archivos con tu propio token, siempre con tarjeta de aprobación previa.
+- **Modo pensar visible**: el panel de razonamiento muestra el resumen de pensamiento del modelo
+  mientras genera la respuesta.
+- **Markdown renderizado**: negritas, listas, código, tablas y enlaces en vez de asteriscos.
+- **Voz, adjuntos de imagen, tema claro/oscuro y vidrio líquido**, con interfaz en español e inglés.
 
 ## Cómo funciona
 
