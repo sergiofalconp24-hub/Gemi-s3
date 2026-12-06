@@ -152,6 +152,11 @@ firebase emulators:exec --only firestore "node --test firestore.test.js"
 - Los tests cubren el parser de propuestas y la internacionalización; el escapado de shell y el
   confinamiento de rutas todavía no tienen cobertura.
 
+## Capturas
+
+La imagen de presentación está en `docs/media/social-preview.png`. Las capturas de la app se
+añadirán en `docs/media/` en cuanto haya una build publicada con historia de usuario estable.
+
 ## Contribuir
 
 Los pull requests son bienvenidos. Antes de abrir uno:
@@ -160,6 +165,8 @@ Los pull requests son bienvenidos. Antes de abrir uno:
 2. Mantén la separación por paquetes y las interfaces de `contracts/`.
 3. Añade tests cuando toques el parser, el workspace o el ejecutor de comandos.
 4. Usa mensajes de commit en formato `tipo(alcance): descripción`.
+
+Si vas a difundir el proyecto, `docs/LAUNCH.md` tiene el checklist y los textos de lanzamiento.
 
 ## Licencia
 
